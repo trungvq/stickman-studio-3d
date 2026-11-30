@@ -124,20 +124,12 @@ const unitQ = (q) => {
   return q.map((v) => v / n);
 };
 
-/** Euler `ZXY` của three (`R = Rz · Rx · Ry`): `[x, y, z]` radian, nhánh `x ∈ [−90°, 90°]` */
-function eulerZXY(R) {
-  const x = Math.asin(clamp1(R[7]));
-  if (Math.abs(R[7]) < 0.9999999) return [x, Math.atan2(-R[6], R[8]), Math.atan2(-R[1], R[4])];
-  return [x, 0, Math.atan2(R[3], R[0])];
-}
-
 /** Euler `YZX` của three (`R = Ry · Rz · Rx`): `[x, y, z]` radian */
 function eulerYZX(R) {
   const z = Math.asin(clamp1(R[3]));
   if (Math.abs(R[3]) < 0.9999999) return [Math.atan2(-R[5], R[4]), Math.atan2(-R[6], R[0]), z];
   return [0, Math.atan2(R[2], R[8]), z];
 }
-const wrapRad = (v) => ((((v + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
 
 /** Vai, độ dài hai đoạn tay (three, đã nhân `s`) của tay bên `side` trên thân `T` (`trunk3`) — như `arm3` của lõi */
 export function shoulderOf(T, side) {
@@ -319,21 +311,5 @@ export function refineChain(rows, pick, evalAt) {
   });
 }
 
-/**
- * Góc tay `[vai, khuỷu, lệch cổ tay, dang, xoắn vai]` (độ) cho khung cánh tay `f` (`armFrame`) trên thân `T`, tay bên
- * `side` — nghịch `Rsh = Rs · rz(side · (roots.splay + dang)) · rx(−vai) · ry(side · xoắn)`; hai nhánh Euler cho cùng khung,
- * lấy nhánh gần `ref` (`[vai, dang]` của mốc trước)
- */
-export function armAngles(T, side, f, dev, ref = [0, 0]) {
-  const [x, y, z] = eulerZXY(rig.matMul(tr3(T.Rs), f.R));
-  const branch = ([bx, by, bz]) => ({
-    a: -bx / D,
-    sp: (side * bz - T.roots.splay) / D,
-    twist: (side * by) / D,
-  });
-  const A = branch([x, y, z]);
-  const B = branch([wrapRad(Math.PI - x), wrapRad(y + Math.PI), wrapRad(z + Math.PI)]);
-  const far = (o) => Math.abs(o.a - ref[0]) + Math.abs(o.sp - ref[1]);
-  const o = far(B) < far(A) ? B : A;
-  return [o.a, f.b / D, dev, o.sp, o.twist];
-}
+/** Góc tay cho khung cánh tay (`armAngles` của lõi rig) */
+export const armAngles = rig.armAngles;

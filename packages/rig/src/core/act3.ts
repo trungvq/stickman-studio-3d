@@ -2,6 +2,7 @@ import {
   actAngles,
   AIM_BEND,
   AIM_DEV,
+  armAngles,
   clampRange,
   overRange,
   armFrame,
@@ -107,6 +108,7 @@ export {
   actAngles,
   AIM_BEND,
   AIM_DEV,
+  armAngles,
   armFrame,
   armInner,
   armSide,
@@ -307,17 +309,18 @@ function arm3(T: Trunk3, P: PoseIn, hands: ActHands | undefined, side: number) {
     mv(Rsh, [1, 0, 0]),
   );
   let elbow = el;
+  let upper = { R: Rsh, b: b * D };
   if (ik) {
-    const f = armFrame(sh, ik[0], ik[1], ik[2]);
+    upper = armFrame(sh, ik[0], ik[1], ik[2]);
     [elbow, wr] = ik;
-    Re = mm(f.R, rx(-f.b));
+    Re = mm(upper.R, rx(-upper.b));
   }
   const v = actHand(P, ch);
   const Rw = mm(Re, wristTurn(v[0], v[1], dev, side));
   const grip: V3 = T.hand
     ? handGrip(side, T.hand.k, T.hand.long)
     : [0, -(BONES3.limb * T.w.sleeve) / 10, 0];
-  return { ch, sh, elbow, wr, Re, Rw, dev, grip, v };
+  return { ch, sh, elbow, wr, upper, Re, Rw, dev, grip, v };
 }
 
 /** `pose3` theo từng mẫu `sp`: `actJoints` và `actPalms` hỏi cùng một mẫu nhiều lần */
@@ -340,11 +343,20 @@ function solvePose3(c: ActCharacter, sp0: ActInput) {
   const T = sp === sp0 ? T0 : { ...T0, P: sp.pose, W: sp.world! };
   const out = T.out;
   const wrists: Partial<Record<"R" | "L", Wrist3>> = {};
-  const frames = {} as Record<"R" | "L", { at: V3; R: M3; wrist: [number, number, number] }>;
+  const frames = {} as Record<
+    "R" | "L",
+    { at: V3; R: M3; Re: M3; upper: { R: M3; b: number }; wrist: [number, number, number] }
+  >;
   for (const side of [-1, 1]) {
     const A = arm3(T, sp.pose, sp.world?.hands, side);
     const tag = T.tag(side);
-    frames[tag] = { at: A.wr, R: A.Rw, wrist: [A.v[0] ?? 0, A.v[1] ?? 0, A.dev] };
+    frames[tag] = {
+      at: A.wr,
+      R: A.Rw,
+      Re: A.Re,
+      upper: A.upper,
+      wrist: [A.v[0] ?? 0, A.v[1] ?? 0, A.dev],
+    };
     out[`shoulder${tag}` as ActJoint] = A.sh;
     out[`elbow${tag}` as ActJoint] = A.elbow;
     out[`wrist${tag}` as ActJoint] = A.wr;
@@ -2277,6 +2289,33 @@ export function actElbows(
     };
   };
   return { R: arm(-1), L: arm(1) };
+}
+
+/** Góc một tay như `actArmAngles` đọc: góc kênh tay `[vai, khuỷu, lệch cổ tay, dang, xoắn vai]`, xoay cẳng tay, gập cổ tay */
+export interface ActArmAngles {
+  arm: [number, number, number, number, number];
+  turn: number;
+  bend: number;
+}
+
+/**
+ * Góc hai tay (`R` phải, `L` trái người) đúng như `actJoints` vẽ ở `sp` — đích (IK), ý định lòng tay, ý định món đã giải ra
+ * khung: đặt lại thành góc ở kênh nâng (`authoredAt: "side"`) cùng `turn`, `bend` của bàn tay, không đích, thì người 3D
+ * vẽ lại đúng chừng ấy. `ref`: `[vai, dang]` của mỗi tay để chọn nhánh Euler (`armAngles`)
+ */
+export function actArmAngles(
+  c: Pick<CharacterData, "rig" | "pieces" | "palette" | "head">,
+  sp: ActInput,
+  ref: Partial<Record<"R" | "L", readonly [number, number]>> = {},
+): Record<"R" | "L", ActArmAngles> | undefined {
+  const p = pose3(c, sp);
+  if (!p) return undefined;
+  const one = (k: "R" | "L"): ActArmAngles => {
+    const f = p.frames[k];
+    const [turn, bend, dev] = f.wrist;
+    return { arm: armAngles(p.T, k === "R" ? -1 : 1, f.upper, dev, ref[k]), turn, bend };
+  };
+  return { R: one("R"), L: one("L") };
 }
 
 /**

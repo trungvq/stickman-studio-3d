@@ -519,6 +519,43 @@ export function armFrame(S: V3, E: V3, W: V3, X: V3): { R: M3; b: number } {
   return { R: fromColumns(x, Y, Z), b: Math.atan2(dot(f, Z), -dot(f, Y)) };
 }
 
+const wrapRad = (v: number) =>
+  ((((v + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) - Math.PI;
+
+/**
+ * Góc tay `[vai, khuỷu, lệch cổ tay, dang, xoắn vai]` (độ) cho khung cánh tay `f` (`armFrame`) trên thân có khung vai `Rs`,
+ * tay bên `side` — nghịch `Rsh = Rs · rz(side · (roots.splay + dang)) · rx(−vai) · ry(side · xoắn)` của `arm3`; hai nhánh
+ * Euler cho cùng khung, lấy nhánh gần `ref` (`[vai, dang]`)
+ */
+export function armAngles(
+  T: { Rs: M3; roots: { splay: number } },
+  side: number,
+  f: { R: M3; b: number },
+  dev: number,
+  ref: readonly [number, number] = [0, 0],
+): [number, number, number, number, number] {
+  const M = mm(
+    [T.Rs[0], T.Rs[3], T.Rs[6], T.Rs[1], T.Rs[4], T.Rs[7], T.Rs[2], T.Rs[5], T.Rs[8]],
+    f.R,
+  );
+  // Euler `ZXY` của three (`M = Rz · Rx · Ry`), nhánh `x ∈ [−90°, 90°]`
+  const x = Math.asin(Math.max(-1, Math.min(1, M[7])));
+  const [y, z] =
+    Math.abs(M[7]) < 0.9999999
+      ? [Math.atan2(-M[6], M[8]), Math.atan2(-M[1], M[4])]
+      : [0, Math.atan2(M[3], M[0])];
+  const branch = ([bx, by, bz]: readonly number[]) => ({
+    a: -bx / D,
+    sp: (side * bz - T.roots.splay) / D,
+    twist: (side * by) / D,
+  });
+  const A = branch([x, y, z]);
+  const B = branch([wrapRad(Math.PI - x), wrapRad(y + Math.PI), wrapRad(z + Math.PI)]);
+  const far = (o: typeof A) => Math.abs(o.a - ref[0]) + Math.abs(o.sp - ref[1]);
+  const o = far(B) < far(A) ? B : A;
+  return [o.a, f.b / D, dev, o.sp, o.twist];
+}
+
 /** Hệ thân của một người 3D trong three: điểm và hướng hệ thân (đã đổi trục, chưa nhân 0,01) ra thế giới */
 export interface ActFrame {
   point: (v: V3) => V3;
