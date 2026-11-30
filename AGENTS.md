@@ -16,7 +16,7 @@ chúng ở repo của từng video, repo đó nhập bộ `@stickman3d/*` như d
 | `packages/mcp/` | `@stickman3d/mcp` — MCP server stdio cho agent. [docs/04](docs/04-mcp.md). |
 | `packages/cli/` | `@stickman3d/cli` — bin `stickman`: `init`, `upgrade`, `check`, `retime`, `studio` (Studio 3D), `docs`. Scaffold app Remotion ở `scaffold/`, server Studio 3D ở `studio3d.mjs`. [docs/05](docs/05-repo-video.md). |
 | `apps/viewer/` | App xem thử 3D: hai người que mẫu nói chuyện trên sàn phẳng; `demo=` là cảnh diễn hành động. Tham số URL ở [README](README.md#xem-thử). |
-| `apps/studio3d/` | Studio 3D: xem cảnh three của một repo video, soạn kiểu cầm, ghi `scenes/` và `held/`; `stickman studio` chạy nó bằng Vite. [README của nó](apps/studio3d/README.md). |
+| `apps/studio3d/` | Studio 3D: xem cảnh three của một repo video, soạn kiểu cầm, soạn mốc hành động bằng thanh kéo góc, ghi `scenes/`, `held/`, `hands/`, `actions/`; `stickman studio` chạy nó bằng Vite. [README của nó](apps/studio3d/README.md). |
 | `common/` | Bộ chung đi theo package (lớp dưới của repo video): hành động, nhân vật mẫu, món cầm tay (`held/`), dáng tay (`hands/`). `prepack` gói nó vào `@stickman3d/cli` thành `template/`. |
 | `docs/` | Spec rig, nguồn sự thật cho hành vi của lõi và người que 3D. Đọc file liên quan **trước** khi sửa; bắt đầu ở [docs/README.md](docs/README.md), bẫy theo vùng ở [docs/00](docs/00-bat-bien.md). |
 | `tools/` | `shots.mjs` chụp app xem thử, `bench.mjs` đo ms/khung, `elbows.mjs` đo khuỷu và cổ tay theo khung trên một repo video — [README](README.md). |
@@ -38,7 +38,7 @@ qua `stickman docs` và tool `docs` của MCP.
 `link:` ở `README.md`, các bước dựng repo video ở `QUICKSTART.md`.
 
 **Studio 3D (`apps/studio3d`) là dev server
-chạy trên máy** trong repo video: ghi `scenes/`, `held/` qua endpoint của `packages/cli/studio3d.mjs`,
+chạy trên máy** trong repo video: ghi `scenes/`, `held/`, `hands/`, `actions/` qua endpoint của `packages/cli/studio3d.mjs`,
 lưu kèm hash lúc nạp (file đã đổi trên đĩa thì 409), vá JSON thô thay vì ghi lại object đã parse,
 bản cũ ở `<file>.json.bak`, chỉ trả lời localhost và tailnet (Tailscale) trừ khi gọi `--host`.
 

@@ -2415,3 +2415,25 @@ ra đúng từng byte.
   ([Phía phải, trái](#phía-phải-trái)).
 - **Hành động của repo** cùng tên với một file chung thì đè file ấy. Hành động mới của repo đặt theo
   [Tên và hậu tố](#tên-và-hậu-tố) để Thư viện gom đúng biến thể, và khai `preview` để xem được trong Thư viện.
+
+#### Soạn bằng mắt
+
+Thẻ **Soạn** của Thư viện Studio 3D sửa mốc của hành động đang xem bằng thanh kéo góc từng khớp: tay
+`[vai nâng, khuỷu, lệch cổ tay, dang, xoắn vai]` ở kênh nâng (`authoredAt: "side"`), bàn tay `turn` / `bend` và dáng ngón,
+thân `[cúi, nghiêng]`, đầu `[nghiêng, lắc, gật]`; mốc thêm ở giây đang xem, xoá, dời `t`, đổi `ease`. Rig nội suy góc giữa
+các mốc như mọi hành động.
+
+- **Nướng đích thành góc.** Tay theo đích (`reach`) hay lòng tay theo ý định (`palm` / `fingers`) thì rig giải góc lúc vẽ,
+  thanh kéo không có gì để sửa: **Chuyển sang góc** đọc góc đúng như người 3D đang vẽ ở mốc ấy (`actArmAngles` của lõi,
+  nghịch phép dựng tay của `arm3`) và ghi vào mốc, bỏ đích và ý định — hình ở mốc không đổi, giữa hai mốc thì tay đi theo
+  góc (cung tròn quanh vai, khuỷu) thay vì cổ tay đi thẳng tới đích. Đích bám mốc thân nên đúng với mọi cỡ người; góc soạn
+  trên một người, sang người khác cỡ thì chỗ chạm (đũa vào miệng, tay lên bàn) lệch theo độ dài tay — đổi **Người** trong
+  thẻ để soi.
+- **Món cầm có ý định giữ hướng** (bát giữ thẳng, thẻ quay về ống kính) thì rig xoay cổ tay cầm theo món, `turn` / `bend`
+  của mốc không ăn. Muốn cổ tay theo mốc thì tắt ý định bằng `keep: true` ở `hold` của tay ấy — `preview.hold` cho cảnh thử
+  (ô **Cổ tay theo mốc** của thẻ Soạn) và mốc `hold` của lần cầm ở mọi cảnh dùng hành động (ô **Cổ tay theo hành động** của
+  thẻ lần cầm, chế độ Cảnh → Dáng tay); bỏ sót cảnh nào thì ở cảnh ấy rig lại giữ hướng món.
+- **Tay cầm món theo nhóm thì ngón không theo hành động**: dáng ngón là dáng của nhóm theo cỡ món, hay bản soạn `authored`
+  của món ([11](11-nhom-cam.md)); `pose`, `w` của `keys[].hand` ở tay ấy không ăn. Sửa ngón bằng Soạn kiểu cầm của Studio 3D.
+- **Lưu** ghi `actions/<tên>.json` của repo (hành động chung thì thành bản của repo, đè bản chung), **Lưu thành…** ghi
+  hành động mới — README của `apps/studio3d`, mục Soạn hành động.

@@ -1,6 +1,7 @@
 // Tay và món như người 3D vẽ ở một giây, đọc từ runtime bằng lõi rig (không `three`): đầu vào của mốc mới (nút ＋ của thanh
 // tua) để mốc mới ghi đúng thứ đang vẽ.
 import {
+  actArmAngles,
   actHeld,
   actPalms,
   BODY3,
@@ -16,6 +17,7 @@ import {
   matVec,
   sceneAt,
   yawFrame,
+  type ActArmAngles,
   type ActCharacter,
   type ActInput,
   type BodyMark,
@@ -113,6 +115,32 @@ export function charAt(
   if (char) return char;
   const base = rt.chars?.[id] as CharacterData | undefined;
   return base && equipCharacter(base, poseOf(rt, id, t).equip);
+}
+
+/**
+ * Dáng `id` như vẽ ở `t` bằng góc: hai tay (`actArmAngles`, `R` phải, `L` trái; `ref` chọn nhánh Euler), thân `[cúi,
+ * nghiêng]`, đầu, hai chân — để ghi mốc hành động bằng chính thứ đang vẽ
+ */
+export function anglesAt(
+  rt: SceneRuntime,
+  id: string,
+  t: number,
+  ref: Partial<Record<"R" | "L", readonly [number, number]>> = {},
+): {
+  arms?: Record<"R" | "L", ActArmAngles>;
+  torso: [number, number];
+  head: readonly number[];
+  legs: Record<"R" | "L", readonly number[]>;
+} {
+  const sp = poseOf(rt, id, t);
+  const c = charAt(rt, id, t);
+  const p = sp.pose;
+  return {
+    arms: c && actArmAngles(c, sp, ref),
+    torso: [p.torso, p.lean ?? 0],
+    head: p.head,
+    legs: { R: p.lr, L: p.ll },
+  };
 }
 
 /** Lòng tay và hướng ngón (thế giới rig) của tay `side` như vẽ ở `t` (`actPalms`) */

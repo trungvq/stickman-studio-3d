@@ -38,8 +38,29 @@ import {
   type ClipRef,
   type RestHit,
 } from "./clips";
+import {
+  ACTION_NAME,
+  ARM_CHS,
+  armAt,
+  armWritten,
+  bakeArm,
+  expandPose,
+  headAt,
+  insertKey,
+  keySec,
+  keysOf,
+  removeKey,
+  setHead,
+  setLimb,
+  setTorso,
+  torsoAt,
+  type ArmCh,
+  type Json as ActJson,
+  type LegCh,
+} from "./actionEdit";
+import { actDragging, renderActCard, type ActHost } from "./actionUi";
 import { anchorHand, heldPlace, itemPlace, placeHand, placeItem } from "./drag";
-import { drawnHand, drawnItem } from "./drawn";
+import { anglesAt, drawnHand, drawnItem } from "./drawn";
 import { GraspEditor, sceneHigh, type EditScene, type EditTarget } from "./editor";
 import { freeCam, type WheelMode } from "./freecam";
 import { HandGrab } from "./gizmo";
@@ -113,7 +134,14 @@ import { GenPanel, type GenResult } from "./genUi";
 import { walkChart } from "./genWalkChart";
 import { runAt } from "./mode";
 import { ModeCard } from "./modeUi";
-import { runHoldKeys, setRunVariant, styleEntries, styleUses, type RunRef } from "./named";
+import {
+  runHoldKeys,
+  setRunKeep,
+  setRunVariant,
+  styleEntries,
+  styleUses,
+  type RunRef,
+} from "./named";
 import { renderStyles } from "./namedUi";
 import { plusHand, plusItem } from "./plus";
 import { PoseEditor, type PoseHost, type PoseTarget, type ShapeEntry } from "./poseEditor";
@@ -142,6 +170,7 @@ const ui = {
   libFilter: $<HTMLInputElement>("libFilter"),
   libList: $<HTMLDivElement>("libList"),
   libCard: $<HTMLElement>("libCard"),
+  actCard: $<HTMLElement>("actCard"),
   genForm: $<HTMLDivElement>("genForm"),
   genCard: $<HTMLElement>("genCard"),
   sceneTitle: $<HTMLElement>("sceneTitle"),
@@ -786,6 +815,10 @@ function draw() {
   if (edMode === "hands") track.playhead(t, cur.dur);
   ui.clock.textContent = `${fps ? `${fps} fps · ` : ""}${t.toFixed(2)} / ${cur.dur.toFixed(2)} s`;
   ui.clock.title = `khung vừa vẽ: tư thế ${cost.pose.toFixed(0)} ms, vẽ ${cost.render.toFixed(0)} ms`;
+  if (actNeedSync && !actDragging()) {
+    actNeedSync = false;
+    actSync();
+  }
 }
 
 const PIXEL = new Uint8Array(4);
@@ -1826,6 +1859,19 @@ const modeCard = new ModeCard(ui.runCard, {
     say(`đã đổi chế độ lần cầm ${message}`);
     return true;
   },
+  keep(run, on) {
+    if (!work) return;
+    try {
+      const { raw, changed } = setRunKeep(work.raw, run, on);
+      if (changed && apply(raw, { key: null }))
+        say(
+          `${run.item}@${run.group}: ${on ? "cổ tay theo hành động (keep)" : "cổ tay theo ý định của món"} ở ${changed} mốc — Ctrl+Z hoàn tác, chưa lưu`,
+        );
+    } catch (e) {
+      say(`không đổi được: ${(e as Error).message}`, true);
+    }
+    modeCard.render();
+  },
 });
 
 /**
@@ -2595,7 +2641,7 @@ ui.cfCopy.onclick = async () => {
   ui.cfCopy.textContent = "Đã chép";
 };
 addEventListener("beforeunload", (e) => {
-  if (isDirty()) e.preventDefault();
+  if (isDirty() || actDirty()) e.preventDefault();
 });
 ui.cam.onclick = (e) => {
   const m = (e.target as HTMLElement).dataset.mode;
@@ -2707,9 +2753,22 @@ addEventListener("keydown", (e) => {
   if (mod && k === "s") {
     e.preventDefault();
     if (!LIB) void save();
+    else if (act) void actSave();
     return;
   }
   if (typing) return;
+  // thanh kéo của thẻ Soạn: mũi tên chỉnh thanh, không tua
+  if (
+    e.target instanceof HTMLInputElement &&
+    e.target.closest("#actCard") &&
+    e.key.startsWith("Arrow")
+  )
+    return;
+  if (LIB && mod && (k === "z" || k === "y")) {
+    e.preventDefault();
+    if (act) actStep(k === "z" && !e.shiftKey);
+    return;
+  }
   if (LIB && libKey(e)) return;
   if (mod && (k === "z" || k === "y")) {
     e.preventDefault();
@@ -2963,6 +3022,7 @@ function showNote(note: string) {
 interface LibraryJson extends Scene3Json {
   root: string;
   actions: (LibraryEntry & { raw: unknown })[];
+  actionsHash?: Record<string, string>;
   characters: LibraryEntry[];
 }
 
@@ -2976,6 +3036,9 @@ let lib: {
   chars: LibraryEntry[];
   held: Omit<HeldOptions, "frame">;
   warn: string[];
+  /** JSON thô và hash của file thắng: thẻ Soạn sửa bản thô, Lưu kiểm hash */
+  raws: Record<string, unknown>;
+  hashes: Record<string, string>;
 } | null = null;
 /** JSON cảnh xem thử đang dựng: đổi góc máy chỉ thay bản này, `WorldSpec.lens` đọc lại mỗi khung */
 let preview: PreviewScene | null = null;
@@ -3006,7 +3069,9 @@ async function fetchLibrary() {
   const warn: string[] = [];
   const actions: Record<string, ActionData> = {};
   const layers: Record<string, LibraryEntry["layer"]> = {};
+  const raws: Record<string, unknown> = {};
   for (const e of j.actions) {
+    raws[e.name] = e.raw;
     const r = rig.parseAction(e.raw);
     if (r.success) actions[e.name] = r.data;
     else warn.push(`actions/${e.name}.json: ${r.error.message.slice(0, 200)}`);
@@ -3025,6 +3090,8 @@ async function fetchLibrary() {
       "frame"
     >,
     warn,
+    raws,
+    hashes: j.actionsHash ?? {},
   };
   repoRoot = j.root;
   libPanel.set(lib.groups, layers, lib.mouth);
@@ -3186,6 +3253,7 @@ function syncLibrary() {
     b.classList.toggle("on", Number(b.dataset.s) === lv.speed);
   ui.loop.classList.toggle("on", lv.loop);
   remember();
+  actSync();
 }
 
 const holdText = (h: NonNullable<NonNullable<ActionData["preview"]>["hold"]>) =>
@@ -3211,6 +3279,7 @@ function partnerText(p: NonNullable<NonNullable<ActionData["preview"]>["partner"
 
 async function openAction(name: string) {
   if (!lib?.actions[name] || name === lv.action) return;
+  if (!actLeave()) return;
   lv.action = name;
   await loadPreview();
 }
@@ -3227,6 +3296,7 @@ function setAngle(a: (typeof lv)["angle"]) {
 }
 
 async function reloadLibrary() {
+  if (!actLeave()) return;
   try {
     say("Đang nạp lại thư viện…");
     await fetchLibrary();
@@ -3316,6 +3386,448 @@ async function startLibrary() {
   if ((await loadPreview(true)) && cur) restoreView(v);
   requestAnimationFrame(loop);
 }
+
+// --- soạn hành động: mốc của hành động đang xem, thanh kéo góc từng khớp, lưu `actions/` (README.md#soạn-hành-động) ---
+
+let act: {
+  name: string;
+  layer: LibraryEntry["layer"];
+  /** JSON thô đang sửa (đã nâng lên `ACTION_VERSION`), giữ trường lạ */
+  raw: ActJson;
+  /** Chữ JSON của bản đã lưu (hay lúc mở) */
+  saved: string;
+  /** Hash file của repo lúc nạp; `null` là repo chưa có file (hành động lớp chung) */
+  hash: string | null;
+  undo: string[];
+  redo: string[];
+  sel?: number;
+  /** Bản lúc bắt đầu kéo thanh: thả thanh là một bước lịch sử */
+  base: string | null;
+  busy: boolean;
+  error?: string;
+} | null = null;
+let actBuilding = false;
+let actPending = false;
+/** Vẽ xong khung đầu sau khi dựng lại: thẻ đọc lại người vừa đặt (cổ tay theo món) */
+let actNeedSync = false;
+
+const actDirty = () => !!act && JSON.stringify(act.raw) !== act.saved;
+const SIDE_KEY = { armRight: "R", armLeft: "L", legRight: "R", legLeft: "L" } as const;
+
+function actStart() {
+  if (!lib || !lv.action) return;
+  const name = lv.action;
+  const raw = lib.raws[name];
+  if (!raw || typeof raw !== "object") return say(`không có JSON thô của ${name}`, true);
+  if (lib.actions[name].gen)
+    return say(`${name} sinh từ bộ sinh \`${lib.actions[name].gen}\`: không có mốc để soạn`, true);
+  // file đời trước: sửa trên bản đã nâng, Lưu ghi bản ấy
+  const up = rig.migrateAction(raw) as ActJson;
+  const layer = lib.layers[name];
+  act = {
+    name,
+    layer,
+    raw: up,
+    saved: JSON.stringify(up),
+    hash: layer === "repo" ? (lib.hashes[name] ?? null) : null,
+    undo: [],
+    redo: [],
+    base: null,
+    busy: false,
+  };
+  const d = Number(up.duration ?? 1);
+  const near = keysOf(up).findIndex(
+    (k) => Math.abs(Number(k.t) * d - (up.end === "hold" ? t : t % d)) < 0.5 / FPS,
+  );
+  actSelect(near < 0 ? 0 : near);
+}
+
+/** Rời bản đang sửa (đổi hành động, nạp lại): hỏi khi chưa lưu; hành động của thư viện về bản đã lưu */
+function actLeave(): boolean {
+  if (!act || !lib) return true;
+  if (actDirty() && !confirm(`Bỏ thay đổi chưa lưu của ${act.name}?`)) return false;
+  const r = rig.parseAction(JSON.parse(act.saved));
+  if (r.success) lib.actions[act.name] = r.data;
+  act = null;
+  return true;
+}
+
+function actStop() {
+  if (!act) return;
+  const changed = actDirty();
+  if (!actLeave()) return;
+  ui.marks.querySelectorAll(".akey").forEach((e) => e.remove());
+  if (changed) void actRebuild();
+  actSync();
+}
+
+function actModel() {
+  const name = lv.action ?? "";
+  const fig = cur?.posed[PREVIEW_ACTOR];
+  const aim: Partial<Record<ArmCh, string>> = {};
+  for (const ch of ARM_CHS) {
+    // món cầm có ý định (bát giữ thẳng, thẻ quay về ống kính…): rig xoay cổ tay theo nó
+    const h = fig?.aim?.[SIDE_KEY[ch]]?.hold;
+    if (h?.toward)
+      aim[ch] =
+        `Cổ tay đang theo ý định của món cầm trong tay này (trục món về ${h.toward}): ` +
+        "xoay, gập cổ tay của mốc có thể không đổi gì trên hình.";
+  }
+  return {
+    editing: !!act && act.name === name,
+    name,
+    layer: act?.layer ?? lib?.layers[name] ?? "common",
+    raw: act?.raw,
+    sel: act?.sel,
+    at: t,
+    dirty: actDirty(),
+    canUndo: !!act?.undo.length,
+    canRedo: !!act?.redo.length,
+    busy: !!act?.busy,
+    poses: [
+      ...rig.HAND_POSE_KINDS,
+      ...Object.keys(lib?.data.hands ?? {}).filter((n) => !(n in rig.HAND_POSES)),
+    ],
+    aim,
+    ...(act?.error && { error: act.error }),
+  };
+}
+
+function actSync() {
+  if (!LIB || GEN || !lib) return;
+  if (act && act.name !== lv.action) act = null;
+  renderActCard(ui.actCard, actModel(), actHost);
+  actMarks();
+}
+
+/** Mốc của hành động trên thanh tua: mỗi lượt của cảnh thử một dấu, số là thứ tự mốc */
+function actMarks() {
+  ui.marks.querySelectorAll(".akey").forEach((e) => e.remove());
+  if (!act || !cur) return;
+  const a = act;
+  const d = Number(a.raw.duration ?? 1);
+  const dur = cur.dur;
+  keysOf(a.raw).forEach((k, i) => {
+    for (let n = 0; n === 0 || a.raw.end !== "hold"; n++) {
+      const sec = keySec(a.raw, i) + n * d;
+      if (sec > dur + 1e-6) break;
+      const b = document.createElement("button");
+      b.className = i === a.sel ? "akey on" : "akey";
+      b.textContent = String(i + 1);
+      b.title = `Mốc ${i + 1} · t ${Number(k.t).toFixed(3)} · ${sec.toFixed(2)} s`;
+      b.style.left = `${(sec / dur) * 100}%`;
+      b.onclick = () => actSelect(i, sec);
+      ui.marks.append(b);
+    }
+  });
+}
+
+/** Giây của mốc `i` trong lượt đang xem (`wrap`), hay lượt đầu */
+function actKeyAt(i: number): number {
+  if (!act || !cur) return 0;
+  const d = Number(act.raw.duration ?? 1);
+  const s = keySec(act.raw, i);
+  const loop = act.raw.end === "hold" ? 0 : Math.floor(t / d + 1e-6) * d;
+  return s + loop <= cur.dur + 1e-6 ? s + loop : s;
+}
+
+function actSelect(i: number | undefined, at?: number) {
+  if (!act) return;
+  act.sel = i;
+  if (playing) togglePlay();
+  if (i !== undefined) seek(at ?? actKeyAt(i));
+  actSync();
+}
+
+/** Mốc `i` gọi tên pose (`pose: "idle"`) thì trải ra góc trước khi sửa từng kênh */
+function actPrep(raw: ActJson, i: number | undefined): ActJson {
+  const k = i === undefined ? undefined : keysOf(raw)[i];
+  if (!k || typeof k.pose !== "string") return raw;
+  const r = rig.parseAction(raw);
+  return r.success && r.data.keys?.[i!]
+    ? expandPose(raw, i!, rig.keyDelta(r.data.keys[i!]) as ActJson)
+    : raw;
+}
+
+/** Áp bản `raw` lên cảnh thử; `prev` (chữ JSON bản trước) có thì ghi một bước lịch sử */
+function actApply(raw: ActJson, prev?: string): boolean {
+  if (!act || !lib) return false;
+  const r = rig.parseAction(raw);
+  if (!r.success) {
+    act.error = `bản sửa không qua schema: ${r.error.issues.map((x) => `${x.path.join(".")}: ${x.message}`).join("; ")}`;
+    actSync();
+    return false;
+  }
+  if (prev !== undefined) record(act, prev, JSON.stringify(raw));
+  act.raw = raw;
+  delete act.error;
+  lib.actions[act.name] = r.data;
+  void actRebuild();
+  return true;
+}
+
+function actEdit(fn: (raw: ActJson) => ActJson, live = false) {
+  if (!act) return;
+  let next: ActJson;
+  try {
+    next = fn(actPrep(act.raw, act.sel));
+  } catch (e) {
+    act.error = (e as Error).message;
+    return actSync();
+  }
+  if (live) {
+    act.base ??= JSON.stringify(act.raw);
+    actApply(next);
+  } else {
+    const prev = act.base ?? JSON.stringify(act.raw);
+    act.base = null;
+    actApply(next, prev);
+  }
+  // sửa mốc thì xem đúng mốc ấy
+  if (act.sel !== undefined && Math.abs(t - actKeyAt(act.sel)) > 0.5 / FPS) seek(actKeyAt(act.sel));
+}
+
+function actCommit() {
+  if (!act || act.base === null) return;
+  const prev = act.base;
+  act.base = null;
+  record(act, prev, JSON.stringify(act.raw));
+  actSync();
+}
+
+/** Dựng lại cảnh thử với bản đang sửa; đang dựng thì lần sau chạy khi xong, chỉ với bản mới nhất */
+async function actRebuild() {
+  if (actBuilding) {
+    actPending = true;
+    return;
+  }
+  actBuilding = true;
+  const t0 = performance.now();
+  try {
+    await loadPreview(true);
+  } finally {
+    actBuilding = false;
+  }
+  ui.status.textContent += ` · dựng lại ${Math.round(performance.now() - t0)} ms`;
+  actNeedSync = true;
+  if (actPending) {
+    actPending = false;
+    void actRebuild();
+  }
+}
+
+/** Cảnh thử đã dựng đúng bản đang sửa: đọc góc đang vẽ từ runtime ấy */
+async function actIdle() {
+  while (actBuilding || actPending) await new Promise((r) => setTimeout(r, 30));
+}
+
+/** `[vai, dang]` của tay đã ghi ở mốc: chọn nhánh Euler gần góc đang soạn */
+function actRef(k: ActJson) {
+  const out: Partial<Record<"R" | "L", readonly [number, number]>> = {};
+  for (const ch of ARM_CHS) {
+    const a = armAt(k, ch);
+    if (a) out[SIDE_KEY[ch]] = [Number(a[0] ?? 0), Number(a[3] ?? 0)];
+  }
+  return out;
+}
+
+/** Đích, ý định lòng tay của tay `which` ở mốc đang chọn (hay mọi tay, mọi mốc) thành góc đang vẽ */
+async function actBake(which: ArmCh | "all") {
+  if (!act || !cur) return;
+  await actIdle();
+  if (!act || !cur) return;
+  let raw = act.raw;
+  const idx =
+    which === "all" ? keysOf(raw).map((_, i) => i) : act.sel === undefined ? [] : [act.sel];
+  const chs = which === "all" ? ARM_CHS : [which];
+  for (const i of idx) {
+    raw = actPrep(raw, i);
+    const k = keysOf(raw)[i];
+    const a = anglesAt(cur.rt, PREVIEW_ACTOR, keySec(raw, i), actRef(k)).arms;
+    if (!a) return say("người diễn không có bàn tay 3D: không đọc được góc", true);
+    for (const ch of chs) if (armWritten(k, ch)) raw = bakeArm(raw, i, ch, a[SIDE_KEY[ch]]);
+  }
+  // góc tay chỉ người 3D đọc ở kênh nâng
+  if (raw.authoredAt !== "side") raw = { ...raw, authoredAt: "side" };
+  actEdit(() => raw);
+  say(
+    which === "all"
+      ? `${idx.length} mốc: đích và ý định lòng tay thành góc`
+      : "tay đã thành góc — dáng giữ nguyên",
+  );
+}
+
+/** Ghi dáng đang vẽ ở mốc đang chọn vào phần `part` mốc chưa ghi */
+async function actFill(part: ArmCh | LegCh | "torso" | "head") {
+  if (!act || !cur || act.sel === undefined) return;
+  await actIdle();
+  if (!act || !cur || act.sel === undefined) return;
+  const i = act.sel;
+  const d = anglesAt(cur.rt, PREVIEW_ACTOR, keySec(act.raw, i), actRef(keysOf(act.raw)[i]));
+  const num = (v: number | undefined) => (Number.isFinite(v) ? (v as number) : 0);
+  actEdit((raw) => {
+    if (part === "torso") return setTorso(setTorso(raw, i, 0, d.torso[0]), i, 1, d.torso[1]);
+    if (part === "head") return [0, 1, 2].reduce((r, j) => setHead(r, i, j, num(d.head[j])), raw);
+    if (part === "legRight" || part === "legLeft")
+      return [0, 1, 2].reduce(
+        (r, j) => setLimb(r, i, part, j, num(d.legs[SIDE_KEY[part]][j])),
+        raw,
+      );
+    if (!d.arms) throw new Error("người diễn không có bàn tay 3D: không đọc được góc");
+    const out = bakeArm(raw, i, part, d.arms[SIDE_KEY[part]]);
+    return out.authoredAt === "side" ? out : { ...out, authoredAt: "side" };
+  });
+}
+
+/** Mốc mới ở giây đang xem: chép mốc liền trước, các kênh nó ghi lấy đúng dáng đang vẽ (hình không đổi) */
+async function actAdd() {
+  if (!act || !cur) return;
+  await actIdle();
+  if (!act || !cur) return;
+  const d = Number(act.raw.duration ?? 1);
+  const ph = act.raw.end === "hold" ? Math.min(1, t / d) : (((t % d) + d) % d) / d;
+  const at = anglesAt(cur.rt, PREVIEW_ACTOR, t);
+  const num = (v: number | undefined) => (Number.isFinite(v) ? (v as number) : 0);
+  let i = 0;
+  // mốc mới ở chính giây đang xem: không tua về mốc đang chọn
+  act.sel = undefined;
+  actEdit((raw0) => {
+    const ins = insertKey(raw0, ph, () => {});
+    i = ins.i;
+    let raw = actPrep(ins.raw, i);
+    const k = keysOf(raw)[i];
+    for (const ch of ARM_CHS)
+      if (armWritten(k, ch) && at.arms) raw = bakeArm(raw, i, ch, at.arms[SIDE_KEY[ch]]);
+    if (torsoAt(k)) raw = setTorso(setTorso(raw, i, 0, at.torso[0]), i, 1, at.torso[1]);
+    const head = headAt(k);
+    if (head)
+      head.forEach((v, j) => {
+        if (v !== null) raw = setHead(raw, i, j, num(at.head[j]));
+      });
+    for (const ch of ["legRight", "legLeft"] as const)
+      if (armAt(k, ch))
+        for (const j of [0, 1, 2]) raw = setLimb(raw, i, ch, j, num(at.legs[SIDE_KEY[ch]][j]));
+    return raw;
+  });
+  if (act && !act.error) {
+    act.sel = i;
+    actSync();
+  }
+}
+
+function actRemove() {
+  if (!act || act.sel === undefined) return;
+  const i = act.sel;
+  actEdit((raw) => removeKey(raw, i));
+  if (act && !act.error) actSelect(Math.min(i, keysOf(act.raw).length - 1));
+}
+
+function actStep(back: boolean) {
+  if (!act) return;
+  if (!travel(act, back, JSON.stringify(act.raw), (to) => actApply(JSON.parse(to))))
+    say(back ? "không còn gì để hoàn tác" : "không còn gì để làm lại");
+  actSync();
+}
+
+async function postAction(name: string, body: object) {
+  const res = await fetch(`/api/action?name=${encodeURIComponent(name)}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const j = await res.json();
+  if (!res.ok) throw new Error(j.error ?? res.statusText);
+  return j as { file: string; hash: string };
+}
+
+async function actSave() {
+  if (!act || !lib || act.busy || !actDirty()) return;
+  const a = act;
+  a.busy = true;
+  actSync();
+  try {
+    const j = await postAction(a.name, { action: a.raw, hash: a.hash });
+    a.saved = JSON.stringify(a.raw);
+    a.hash = j.hash;
+    lib.raws[a.name] = structuredClone(a.raw);
+    lib.hashes[a.name] = j.hash;
+    if (a.layer === "common") {
+      a.layer = "repo";
+      lib.layers[a.name] = "repo";
+      libPanel.set(lib.groups, lib.layers, lib.mouth);
+    }
+    say(`đã lưu ${j.file}`);
+  } catch (e) {
+    say(`lưu ${a.name} hỏng: ${(e as Error).message}`, true);
+  } finally {
+    a.busy = false;
+    syncLibrary();
+  }
+}
+
+async function actSaveAs() {
+  if (!act || !lib) return;
+  const name = prompt(
+    "Tên hành động mới — ghi actions/<tên>.json của repo (chữ thường, số, gạch nối):",
+    `${act.name.replace(/-3d$/, "")}-2-3d`,
+  )?.trim();
+  if (!name) return;
+  if (!ACTION_NAME.test(name)) return say(`tên \`${name}\` sai: chữ thường, số, gạch nối`, true);
+  if (lib.actions[name]) return say(`đã có hành động \`${name}\` — đặt tên khác`, true);
+  const a = act;
+  a.busy = true;
+  actSync();
+  try {
+    const j = await postAction(name, { action: { ...a.raw, name }, hash: null, create: true });
+    // bản gốc giữ như trên đĩa; mở bản mới để soạn tiếp
+    a.saved = JSON.stringify(a.raw);
+    actLeave();
+    await fetchLibrary();
+    lv.action = name;
+    await loadPreview(true);
+    actStart();
+    say(`đã ghi ${j.file}`);
+  } catch (e) {
+    a.busy = false;
+    say(`lưu thành ${name} hỏng: ${(e as Error).message}`, true);
+    actSync();
+  }
+}
+
+/** Camera tự do tới cận thân trên người diễn, giữ hướng nhìn đang có */
+function actClose() {
+  const fig = cur?.posed[PREVIEW_ACTOR];
+  if (!fig || !cur) return;
+  if (mode !== "free") setMode("free");
+  if (!orbit) return;
+  const head = fig.head.getWorldPosition(new THREE.Vector3());
+  const hip = fig.hips.getWorldPosition(new THREE.Vector3());
+  const at = head.clone().lerp(hip, 0.4);
+  const dir = free.position.clone().sub(orbit.target).normalize();
+  orbit.target.copy(at);
+  free.position.copy(at).addScaledVector(dir, 2.2 * head.distanceTo(hip));
+  orbit.update();
+  dirty = true;
+  remember();
+}
+
+const actHost: ActHost = {
+  start: actStart,
+  close: actClose,
+  stop: actStop,
+  select: (i) => actSelect(i),
+  edit: actEdit,
+  commit: actCommit,
+  bake: (ch) => void actBake(ch),
+  fill: (p) => void actFill(p),
+  add: () => void actAdd(),
+  remove: actRemove,
+  undo: () => actStep(true),
+  redo: () => actStep(false),
+  save: () => void actSave(),
+  saveAs: () => void actSaveAs(),
+  side: () => actEdit((raw) => ({ ...raw, authoredAt: "side" })),
+};
 
 // --- bộ sinh: tham số, sân khấu thử (`GEN_PAGES[kiểu].stage`), chạy khô trên server (`/api/gen`), tự kiểm ---
 

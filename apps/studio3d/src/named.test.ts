@@ -16,7 +16,9 @@ import type { Json } from "./keys";
 import {
   copyAuthored,
   nameProblem,
+  runKeep,
   runVariant,
+  setRunKeep,
   setRunVariant,
   styleUses,
   type RunRef,
@@ -156,6 +158,38 @@ describe("đổi `variant` của một lần cầm trên JSON thô", () => {
     const { raw: c } = setRunVariant(b, sup, undefined);
     expect(hands(c)[4].left).toEqual(hands(raw())[4].left);
     expect(hands(c)[5].left).toEqual(hands(raw())[5].left);
+  });
+});
+
+describe("tắt ý định của món ở một lần cầm (`keep`)", () => {
+  it("bật: mọi mốc `hold` của lần cầm có `keep`, chuỗi tắt thành object, trường lạ giữ; tắt: bỏ `keep`", () => {
+    const a = raw();
+    expect(runKeep(a, RUN)).toBe(false);
+    const { raw: b, changed } = setRunKeep(a, RUN, true);
+    expect(changed).toBe(2);
+    expect(hands(b)[0].right).toEqual({
+      at: [1, 2, 3],
+      hold: { item: "thuc-don", group: "sheet", keep: true },
+      ease: "linear",
+    });
+    expect(hands(b)[1].right).toEqual({
+      hold: {
+        item: "thuc-don",
+        group: "sheet",
+        variant: "flat",
+        edge: "left",
+        la: true,
+        keep: true,
+      },
+    });
+    expect(hands(b)[2]).toEqual(hands(a)[2]);
+    expect(runKeep(b, RUN)).toBe(true);
+    expect(hands(a)[0].right).toMatchObject({ hold: "thuc-don@sheet" });
+    const { raw: c, changed: off } = setRunKeep(b, RUN, false);
+    expect(off).toBe(2);
+    expect(runKeep(c, RUN)).toBe(false);
+    expect(hands(c)[1].right).toEqual(hands(a)[1].right);
+    expect(() => setRunKeep(a, { ...RUN, lead: "left" }, true)).toThrow(/tay phụ/);
   });
 });
 

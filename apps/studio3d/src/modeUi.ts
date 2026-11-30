@@ -25,6 +25,7 @@ import {
   type ModeAsk,
   type ModeTarget,
 } from "./mode";
+import { runKeep, type RunRef } from "./named";
 
 export interface ModeHost {
   /** Bản đang sửa (JSON thô), runtime dựng từ nó, giây đang xem; `null` khi không sửa được */
@@ -39,6 +40,8 @@ export interface ModeHost {
   } | null;
   /** Áp JSON thô mới (một bước lịch sử chung) */
   apply(raw: Json, message: string): boolean;
+  /** Bật / tắt `keep` ở mọi mốc `hold` của lần cầm (cổ tay theo hành động) */
+  keep(run: RunRef, on: boolean): void;
 }
 
 const SIDE: Record<HandSide, string> = { right: "phải", left: "trái" };
@@ -187,6 +190,17 @@ export class ModeCard {
     const to = modeTarget(run.mode);
     const carry = run.group === "carry" ? "món treo (`carry`) không đổi chế độ" : "";
     const p = this.preview;
+    const ref: RunRef = {
+      id,
+      side,
+      handKeys: run.handKeys,
+      item: run.item,
+      group: run.group,
+      lead: run.lead,
+    };
+    // ý định của món chỉ ở lần cầm đồ theo tay, của tay dẫn
+    const keepable = run.mode === "hand" && !run.lead && !carry;
+    const keep = keepable && runKeep(c.raw, ref);
     this.el.hidden = false;
     this.el.innerHTML = `
       <div class="cardhead"><b>Lần cầm ${esc(label(run))}</b><button data-m="close" title="Đóng thẻ (Esc)">✕</button></div>
@@ -203,6 +217,7 @@ export class ModeCard {
         <label><input type="radio" name="modeScope" data-m="all"${this.here ? "" : " checked"} /> cả lần cầm</label>
         <label title="${mid ? "chèn mốc `regrip` ở giây đang xem, chỉ đổi phần sau" : "giây đang xem không nằm giữa lần cầm"}"><input type="radio" name="modeScope" data-m="here"${this.here ? " checked" : ""}${mid ? "" : " disabled"} /> chỉ từ đây (${c.t.toFixed(2)} s)</label>
       </div>
+      ${keepable ? `<div class="crow"><label title="keep: true ở mọi mốc hold của lần cầm: rig không xoay cổ tay theo ý định của món (bát giữ thẳng, thẻ quay về ống kính…)"><input type="checkbox" data-m="keep"${keep ? " checked" : ""} /> Cổ tay theo hành động — tắt ý định giữ hướng của món</label></div>` : ""}
       ${carry ? `<div class="warn">${esc(carry)}</div>` : ""}
       ${this.busy ? `<div class="dim">đang tính… (dựng lại cảnh vài lần)</div>` : ""}
       ${this.error ? `<div class="error">${esc(this.error)}</div>` : ""}
@@ -220,6 +235,8 @@ export class ModeCard {
       if (again) this.compute(again);
       else this.render();
     };
+    const k = q<HTMLInputElement>("keep");
+    if (k) k.onchange = () => this.host.keep(ref, k.checked);
     q<HTMLInputElement>("all")!.onchange = scope(false);
     q<HTMLInputElement>("here")!.onchange = scope(true);
     const det = this.el.querySelector<HTMLDetailsElement>("details.cjson");

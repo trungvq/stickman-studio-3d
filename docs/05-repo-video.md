@@ -951,15 +951,17 @@ pnpm studio      # = pnpm exec stickman studio: Studio 3D, http://localhost:5180
 Dev server Vite (Vite đi theo `@stickman3d/cli`) chạy app `apps/studio3d` với gốc là thư mục đang đứng: xem cảnh three
 của `scenes/` (cùng `stickman.world` mà Remotion vẽ), soạn kiểu cầm, chỉnh dáng ngón của tay không cầm đồ thành dáng có
 tên của `hands/` ([01](01-rig.md#dáng-tay-có-tên)), sửa mốc tay và mốc món trên thanh tua (chế độ
-**Dáng tay**: thêm, dời giữ mốc tên `@tên±Δ`, xoá, `ease`, `hold`, `pose`, `elbowLock`, xoá clip và đổi hành động của track, **Về tư thế buông** (mốc `rest`), một lịch sử hoàn tác chung, **Lưu**). Phím,
-panel, cách soạn ở README của `apps/studio3d` trong repo rig.
+**Dáng tay**: thêm, dời giữ mốc tên `@tên±Δ`, xoá, `ease`, `hold`, `pose`, `elbowLock`, xoá clip và đổi hành động của track, **Về tư thế buông** (mốc `rest`), một lịch sử hoàn tác chung, **Lưu**), soạn
+mốc của hành động bằng thanh kéo góc từng khớp ở **Thư viện** (thẻ **Soạn**: đích và ý định lòng tay nướng thành góc,
+**Lưu** / **Lưu thành…** vào `actions/`). Phím, panel, cách soạn ở README của `apps/studio3d` trong repo rig.
 
 - **Rig của trang là rig repo video đang nạp.** `@stickman3d/rig`, `fx` trỏ `link:` tới một cây nguồn thì trang
   lấy `src/` của cây ấy (sửa rig là trang nạp lại); cài từ registry thì lấy `dist`. `three`, `react`, `zod` lấy bản của
   repo video, nên trang và cảnh của repo chung một bản mỗi gói.
 - **Ghi thẳng repo.** **Lưu** ghi `scenes/<cảnh>.json` (`POST /api/scene`), `held/<món>.json` (`POST /api/held`;
   `STUDIO3D_HELD_OUT=<thư mục>` đổi hướng ghi món sang thư mục ấy và đọc nó phủ lên `held/`) và `hands/<dáng>.json`
-  (`POST /api/hands`; dáng chung lưu lại thì thành bản của repo, đè dáng chung cùng tên). Cảnh chỉ nhận
+  (`POST /api/hands`; dáng chung lưu lại thì thành bản của repo, đè dáng chung cùng tên), `actions/<hành động>.json`
+  (`POST /api/action`; hành động chung lưu lại thì thành bản của repo, đè bản chung cùng tên). Cảnh chỉ nhận
   `cast[*].world.hands`, `cast[*].tracks` và `items` của bản studio; bản gửi lên đổi phần khác thì bị từ chối, thiếu khoá nào thì khoá ấy
   trên đĩa giữ nguyên (xoá hết là gửi mảng rỗng).
 - **Kiểm hash.** Mỗi lần nạp, trang nhận hash của file trên đĩa; lưu gửi kèm hash ấy. File đã đổi từ lúc nạp (agent,
@@ -969,7 +971,7 @@ panel, cách soạn ở README của `apps/studio3d` trong repo rig.
 - **Vá JSON thô.** Server viết lại đúng những giá trị đổi trên chữ của file, giữ mọi trường khác, kể cả trường schema
   không biết (zod bỏ chúng khi parse), và thứ tự khoá. File đúng lối `JSON.stringify(…, null, 2)` giữ lối ấy; file đúng
   lối prettier (cấu hình của repo, thiếu thì mặc định) thì chạy prettier sau khi vá; file khác chỉ đổi chỗ vá (đoạn chèn
-  theo kiểu xuống dòng và bậc thụt của file). Kết quả qua `parseScene` / `parseHeldItem` của rig trang dùng, hỏng thì
+  theo kiểu xuống dòng và bậc thụt của file). Kết quả qua `parseScene` / `parseHeldItem` / `parseAction` của rig trang dùng, hỏng thì
   không ghi. Bản cũ ở `<file>.json.bak` (`.gitignore` mẫu đã bỏ qua); git là lưới an toàn.
 - **Chỉ trả lời localhost và tailnet.** Studio nghe mọi giao diện nhưng trả 403 cho máy ngoài `127.0.0.0/8`, `::1` và dải
   Tailscale (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`); mở bằng IP tailnet hay tên `*.ts.net`. `--host <địa chỉ>` nghe đúng

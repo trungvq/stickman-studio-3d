@@ -133,7 +133,7 @@ const USAGE = `stickman <lệnh> [thư mục]
   --force       đè file có sẵn (chỉ init)
   --port <số>   studio: cổng (mặc định 5180)
   --host <địa chỉ>  studio: chỉ nghe địa chỉ ấy, bỏ chặn (mặc định nghe mọi giao diện, chỉ trả lời localhost và
-                tailnet) — mở cả đường ghi scenes/, held/ ra mạng ấy
+                tailnet) — mở cả đường ghi scenes/, held/, hands/, actions/ ra mạng ấy
   --name <tên>  tên project trong package.json (mặc định: tên thư mục)
   --yes         upgrade: đè hết, không hỏi
   --skip-modified  upgrade: giữ nguyên mọi file đã sửa tay, không hỏi
@@ -449,7 +449,7 @@ else if (parsed.error) {
     port: Number(value("port", 5180)),
     host: value("host", undefined),
   });
-  console.log(`Studio 3D đọc ${r.root}, ghi scenes/ và ${r.heldOut ?? "held/"}`);
+  console.log(`Studio 3D đọc ${r.root}, ghi scenes/, ${r.heldOut ?? "held/"}, hands/, actions/`);
   for (const u of r.urls?.local ?? []) console.log(`  Local:   ${u}`);
   for (const u of r.urls?.network ?? []) console.log(`  Network: ${u}`);
 } else {

@@ -137,6 +137,41 @@ export function setRunVariant(
   return { raw: out, changed, regrip };
 }
 
+/** Mọi mốc `hold` của lần cầm `run` khai `keep: true` (tắt ý định của món, cổ tay theo hành động) */
+export function runKeep(raw: Json, run: RunRef): boolean {
+  const list = handsOf(raw, run.id) ?? [];
+  const keys = runHoldKeys(raw, run);
+  return (
+    keys.length > 0 &&
+    keys.every((i) => {
+      const h = (list[i][run.side] as Json).hold;
+      return isObj(h) && h.keep === true;
+    })
+  );
+}
+
+/**
+ * Bật / tắt `keep` ở mọi mốc `hold` của lần cầm tay dẫn `run` (`runHoldKeys`): bật thì rig không xoay cổ tay theo ý định của
+ * món (`face`, `up`, `roll` khai hay mặc định của nhóm), cổ tay theo hành động. Chuỗi `món@nhóm` thành object, trường lạ giữ;
+ * `keep` không vào khoá lần cầm nên lần cầm không tách
+ */
+export function setRunKeep(raw: Json, run: RunRef, on: boolean): { raw: Json; changed: number } {
+  if (run.lead) throw new Error("tay phụ: ý định là của tay dẫn");
+  const out = structuredClone(raw);
+  const list = handsOf(out, run.id) ?? [];
+  let changed = 0;
+  for (const i of runHoldKeys(raw, run)) {
+    const m = list[i][run.side] as Json;
+    const before = JSON.stringify(m.hold);
+    const h = isObj(m.hold) ? m.hold : ({ ...groupHold(m.hold as SceneHold) } as Json);
+    if (on) h.keep = true;
+    else delete h.keep;
+    m.hold = h;
+    if (JSON.stringify(m.hold) !== before) changed++;
+  }
+  return { raw: out, changed };
+}
+
 /**
  * Mốc tay của cảnh gọi kiểu `variant` của món `item` (tên file `held/`) × nhóm `group`: `hold` của mốc, hay `both` của tay
  * dẫn (nhóm tay phụ: `both.group`, không khai thì nhóm của `hold`)

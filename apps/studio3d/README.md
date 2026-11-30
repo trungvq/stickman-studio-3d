@@ -3,7 +3,8 @@
 Trang xem cảnh three của một repo video: cùng `worldOf` / `buildWorld` mà Remotion vẽ (`Scene3D` của repo), tua giây,
 camera cảnh hay camera tự do, soi bàn tay và số đo cầm đồ, soạn kiểu cầm bằng mắt, chỉnh dáng ngón của tay không cầm đồ
 thành dáng có tên dùng lại được, sửa mốc tay và mốc món trên thanh tua ([Dáng tay](#dáng-tay)), xem thử từng hành động của
-hai lớp trên một người ([Thư viện](#thư-viện)), soi bộ sinh hành động trên sân khấu thử ([Bộ sinh](#bộ-sinh)).
+hai lớp trên một người ([Thư viện](#thư-viện)) và soạn mốc của nó bằng thanh kéo góc từng khớp ([Soạn hành
+động](#soạn-hành-động)), soi bộ sinh hành động trên sân khấu thử ([Bộ sinh](#bộ-sinh)).
 
 ## Chạy
 
@@ -34,12 +35,12 @@ Cả hai dùng chung cấu hình `studio3dConfig` (`packages/cli/studio3d.mjs`);
   nguồn thì trang lấy `src/` (sửa rig là trang nạp lại), cài từ registry thì `dist`. Chạy trong repo này thì luôn là `src/`
   của repo này. `three`, `react`, `zod` lấy bản của repo video (thiếu thì bản của app): trang và file của repo video chung
   một bản mỗi gói. `remotion` nhận bản rỗng (`src/hollow.ts`). Bản dựng của hai gói chỉ cho phía Node (`worldData`).
-- **Thư viện.** `GET /api/library` trả `{ root, actions, characters, data, heldRaw, heldHash, handsRaw, handsHash, heldOpts,
-  heldOut }`: `actions` là `{ name, layer, raw }`, `characters` là `{ name, layer }`, xếp theo tên, khoá như `data` (hành
+- **Thư viện.** `GET /api/library` trả `{ root, actions, actionsHash, characters, data, heldRaw, heldHash, handsRaw, handsHash,
+  heldOpts, heldOut }`: `actions` là `{ name, layer, raw }`, `actionsHash` hash của file thắng theo tên, `characters` là `{ name, layer }`, xếp theo tên, khoá như `data` (hành
   động không đuôi, nhân vật có `.json`); `layer` là `common` hay `repo`, trùng tên thì bản của repo đè; `raw` là JSON thô của
   bản thắng để trang parse bằng rig của nó. File không qua schema của rig bản dựng thì không có mặt. Phần còn lại như
   `GET /api/scene`. Gốc thiếu `package.json` hay `actions/`, `characters/` vẫn chạy.
-- **Ghi.** Ba đường, cả ba kiểm hash, vá JSON thô và giữ `<file>.json.bak`:
+- **Ghi.** Bốn đường, cả bốn kiểm hash, vá JSON thô và giữ `<file>.json.bak`:
   - `POST /api/scene?name=<cảnh>` `{ hash, scene }`: `scene` là JSON thô của cảnh đã sửa; server lấy `cast[*].world.hands`,
     `cast[*].tracks`, `cast[*].baseMirror` và `items` của nó vá vào file trên đĩa; `scene` thiếu khoá nào thì khoá ấy trên đĩa giữ nguyên, xoá hết là gửi mảng
     rỗng (`items: []`, `hands: []` ghi thành mảng rỗng), `items: null` bỏ cả khoá `items`, `baseMirror: null` bỏ khoá ấy của
@@ -51,6 +52,10 @@ Cả hai dùng chung cấu hình `studio3dConfig` (`packages/cli/studio3d.mjs`);
   - `POST /api/hands?name=<dáng>` `{ hash, shape }`: khung chỉnh dáng tay ghi `hands/<dáng>.json` của repo. `hash: null` là
     tạo mới — file đã có thì 409; tên sai (`handShapeNameProblem`: chữ thường, số, gạch nối, không trùng `HAND_POSES`) hay
     `shape` không qua `parseHandShape` thì 400. Trả `{ file, shape, hash }`.
+  - `POST /api/action?name=<hành động>` `{ hash, action, create? }`: thẻ Soạn ghi `actions/<hành động>.json` của repo.
+    `hash: null` là file repo mới — hành động chung lưu lần đầu thì thành bản của repo đè bản chung, viết theo lối của bản
+    chung; file repo đã có thì 409. `create: true` (**Lưu thành…**) thêm điều kiện lớp chung chưa có tên ấy (409). Tên sai
+    (`[\w.-]+`) hay `action` không qua `parseAction` thì 400. Trả `{ file, raw, hash }`.
 - **Bộ sinh.** `POST /api/gen` `{ kind, params, who }`: chạy khô `stickman gen <kind>` trên sân khấu thử của trang soi
   ([Bộ sinh](#bộ-sinh)), không ghi gì. Trả `{ kind, ok, name, action, scene, checks, lines }`, kèm `roles` (`sit`), `pourer`
   (`pour`). Tham số sai (`paramProblems`), bộ sinh lạ, người lạ: 400; bộ sinh từ chối (lỗi tìm slot, ngoài tầm): 422; cả hai
@@ -140,7 +145,7 @@ thành ngăn kéo mở bằng nút ☰ đầu thanh trên, chọn cảnh xong t�
 ## Thư viện
 
 Công tắc **Cảnh / Thư viện / Bộ sinh** đầu thanh trên đổi chế độ (tải lại trang; mỗi chế độ nhớ view cuối của nó trong
-`localStorage`). Thư viện chỉ xem: một người diễn một hành động trong cảnh dựng trong bộ nhớ (`previewScene` của rig,
+`localStorage`). Thư viện xem thử một người diễn một hành động trong cảnh dựng trong bộ nhớ (`previewScene` của rig,
 `core/preview.ts`, không ghi đĩa), đi đúng đường `parseScene` → `resolveScene` → `buildWorld` của cảnh thật, bối cảnh là
 phòng trống rộng cộng khối theo `stage` (`previewSet`, `packages/rig/src/preview.ts`). `pnpm bang-hanh-dong` của repo
 video dựng đúng cảnh ấy. Dữ liệu là `GET /api/library`: hành động và nhân vật của cả
@@ -185,10 +190,50 @@ hai lớp, hành động parse bằng rig của trang.
 | L | Bật / tắt lặp |
 | R | Nạp lại thư viện từ đĩa, giữ giây đang xem |
 | Space, ← →, C | Như chế độ Cảnh |
+| Ctrl+S · Ctrl+Z · Ctrl+Shift+Z | Lưu · hoàn tác · làm lại của thẻ [Soạn](#soạn-hành-động) |
 
 URL giữ trạng thái, tải lại trang vẫn về đúng chỗ: `?library=1&action=<hành động>&who=<nhân vật, không .json>&angle=<front
 | near | far | side | back>`, thêm `speed=0.25`, `loop=0`, `mouth=1` (hiện khẩu hình) khi khác mặc định, cùng `t`, `cam`, `pos`, `at`, `fov` như
 [Chép view](#chép-view). Hành động hay người không có thì về `stand-3d` và người đầu danh sách.
+
+## Soạn hành động
+
+Thẻ **Soạn** đầu panel phải của Thư viện: **✎ Soạn hành động này** mở bản sửa của hành động đang xem (JSON thô của file
+thắng, file đời trước nâng lên `ACTION_VERSION` trước khi sửa; hành động của bộ sinh `gen` không có mốc nên không soạn).
+Mọi thao tác sửa bản thô ấy (`src/actionEdit.ts`, giữ trường lạ), parse bằng `parseAction` của rig trang rồi dựng lại cảnh
+thử với hành động đã sửa (vài trăm ms, lần sửa mới nhất thắng); bản hỏng schema thì không áp, thẻ báo lý do. Người, góc máy
+đổi được trong lúc soạn: cùng hành động soi trên người khác cỡ.
+
+- **Mốc**: dấu số trên thanh tua là mốc của hành động ở mỗi lượt của cảnh thử (`t × duration`), dấu cam là mốc đang chọn;
+  nhấp dấu, ◀ ▶ hay ô chọn là chọn mốc, dừng phát và tua tới mốc. Sửa một mốc thì trang tua về mốc ấy. **＋ Mốc ở giây đang
+  xem** chép mốc liền trước rồi ghi các kênh nó ghi bằng đúng dáng đang vẽ ở giây ấy (tay nướng thành góc như dưới) — hình
+  không đổi lúc thêm. **Xoá mốc** (còn ít nhất một mốc). Ô `t` dời mốc trong khoảng giữa hai mốc kề; ô `ease` đổi cách đi
+  tới mốc sau.
+- **Thanh kéo** (ô số bên cạnh nhận số gõ): mỗi tay **Vai nâng**, **Vai dang**, **Vai xoắn**, **Khuỷu gập**, **Cổ tay
+  lệch** (`[vai, khuỷu, cổ tay, dang, xoắn vai]` của `pose`), **Cẳng tay xoay**, **Cổ tay gập** (`turn`, `bend` của
+  `hand`), **Dáng ngón** (dáng có sẵn của rig, rồi `hands/`) và **Độ nắm** `w`; **Thân** cúi, nghiêng; **Đầu** gật, lắc,
+  nghiêng (ô đánh dấu tắt là `null`, kênh dưới giữ thành phần ấy); hai chân hông, gối, dang khi mốc ghi chân. Hàng vàng là
+  góc ngoài tầm thoải mái (cổ tay theo `AIM_BEND`, `AIM_DEV` của rig). Tay cầm món mẫu theo nhóm (`preview.hold`) thì ngón
+  theo kiểu cầm của món (dáng của nhóm theo cỡ món, bản soạn `authored` của `held/`), không theo mốc: **Dáng ngón**, **Độ
+  nắm** tắt, dòng nhắc chỉ tới [Soạn kiểu cầm](#soạn-kiểu-cầm) ở chế độ Cảnh. Kéo thanh dựng lại cảnh theo nhịp kéo, thả thanh
+  là một bước lịch sử. Góc tay chân chỉ người 3D đọc ở kênh nâng: hành động chưa có `authoredAt: "side"` thì thanh tay chân
+  tắt, nút **Bật authoredAt: side**. Kênh mới sửa mà `mask` khai không có thì thêm vào `mask`. Mốc không ghi một phần
+  (tay, thân, đầu) thì phần ấy có nút **Ghi dáng đang vẽ vào mốc**.
+- **Nướng đích thành góc**: tay của mốc theo đích (`reach`) hay lòng tay theo ý định (`palm` / `fingers`) không có thanh
+  kéo — rig giải chúng lúc vẽ. **Chuyển tay này sang góc** đọc góc đúng như người 3D vẽ ở mốc (`actArmAngles` của rig) và
+  ghi `pose`, `turn`, `bend`, bỏ đích và ý định của tay ấy; **Chuyển cả hành động sang góc** làm thế cho mọi mốc, cả hai
+  tay, và bật `authoredAt: "side"`. Hình ở mốc giữ nguyên; giữa hai mốc tay đi theo góc thay vì cổ tay đi thẳng tới đích.
+- **Cổ tay theo mốc**: món mẫu có ý định giữ hướng (bát giữ thẳng, thẻ quay về ống kính…) thì rig xoay cổ tay cầm theo món,
+  thanh xoay, gập cổ tay không ăn — tay ấy có dòng nhắc vàng. Ô **Cổ tay theo mốc — tắt ý định giữ hướng của …** ở tay
+  cầm món mẫu ghi `keep: true` vào `preview.hold` của tay ấy (chuỗi `món@nhóm` thành object), bỏ đánh dấu thì bỏ `keep`.
+  Chỉ cảnh thử đọc `preview.hold`: cảnh dùng hành động tắt ở lần cầm của nó ([Đổi chế độ lần cầm](#đổi-chế-độ-lần-cầm)).
+- **Cận người**: camera tự do tới cận thân trên người diễn, giữ hướng nhìn (C về camera cảnh).
+- **Lịch sử** riêng của bản sửa: ↶ ↷, Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y). Chấm cam là có thay đổi chưa lưu; đổi hành động,
+  nạp lại (R), **Thoát**, đóng trang đều hỏi trước khi bỏ.
+- **Lưu** (Ctrl+S): ghi `actions/<hành động>.json` của repo (`POST /api/action`, kiểm hash lúc nạp, `.bak`). Hành động
+  của lớp chung lưu lần đầu thì thành bản của repo, đè bản chung cùng tên (thẻ ghi trước). **Lưu thành…**: hỏi tên
+  (`[a-z0-9-]`, chưa có ở hai lớp), ghi bản đang sửa thành hành động mới (`name` theo tên mới) rồi mở nó để soạn tiếp; bản
+  gốc giữ như trên đĩa.
 
 ## Bộ sinh
 
@@ -535,6 +580,10 @@ Thẻ lần cầm (nhấp dải dưới hàng tay) ghi món, người, tay, quã
 
 - **Phạm vi**: **cả lần cầm**, hay **chỉ từ đây** khi giây đang xem nằm giữa lần cầm (sau mốc mở): rig chèn mốc `regrip` ở
   giây ấy (giây trùng mốc tên thì ghi `@tên`), chỉ đổi phần sau. Tua sang giây khác thì bảng của "chỉ từ đây" bỏ, tính lại.
+- **Cổ tay theo hành động** (lần cầm đồ theo tay của tay dẫn, không phải món treo): đánh dấu là ghi `keep: true` vào mọi
+  mốc `hold` của lần cầm (chuỗi `món@nhóm` thành object, trường lạ giữ) — rig không xoay cổ tay theo ý định của món (`face`,
+  `up`, `roll` khai hay mặc định của nhóm như bát giữ thẳng), cổ tay theo `turn` / `bend` của hành động; bỏ đánh dấu là bỏ
+  `keep`. `keep` không vào khoá lần cầm nên lần cầm không tách. Một bước lịch sử chung, lưu bằng **Lưu**.
 - **Bấm công tắc**: trang dựng lại cảnh vài lần để đo ("đang tính…", vài trăm ms tới vài giây), rồi hiện bảng độ lệch từng
   mốc của quãng đổi và giữa hai mốc kề: món dời, món quay, tâm nắm từng tay dời, `φ` khuỷu tay dẫn trước → sau, khớp cổ tay
   ở giới hạn trước → sau (`x` xoay, `g` gập, `l` lệch), `khoá` (bản vá khoá khuỷu ở mốc), `hoà` (đang trong `HOLD_BLEND`,

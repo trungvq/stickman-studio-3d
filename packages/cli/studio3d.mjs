@@ -1,6 +1,6 @@
 // `stickman studio`: Studio 3D (`apps/studio3d`) chạy trên dev server Vite, gốc là repo video. Đọc cảnh, món, dáng tay,
-// `worldData` và thư viện hai lớp (`GET /api/library`); ghi `scenes/` (`POST /api/scene`), `held/` (`POST /api/held`) và `hands/` (`POST /api/hands`), cả ba kiểm
-// hash lúc nạp, vá JSON thô, giữ `.bak`; ảnh **Chép view** vào `tmp/studio3d/` (`POST /api/snap`); chạy khô một bộ sinh trên
+// `worldData` và thư viện hai lớp (`GET /api/library`); ghi `scenes/` (`POST /api/scene`), `held/` (`POST /api/held`), `hands/`
+// (`POST /api/hands`) và `actions/` (`POST /api/action`), cả bốn kiểm hash lúc nạp, vá JSON thô, giữ `.bak`; ảnh **Chép view** vào `tmp/studio3d/` (`POST /api/snap`); chạy khô một bộ sinh trên
 // sân khấu thử của trang soi (`POST /api/gen`, docs/13-vai-tro-do.md mục 9.3).
 // apps/studio3d/README.md.
 import {
@@ -19,6 +19,7 @@ import { isDeepStrictEqual } from "node:util";
 import {
   actionData,
   characterData,
+  COMMON,
   heldOptions,
   libraryOf,
   sceneShotSpans,
@@ -247,6 +248,7 @@ export function studio3dConfig({
   const ROOT = resolve(dir);
   const HELD = join(ROOT, "held");
   const HANDS = join(ROOT, "hands");
+  const ACTIONS = join(ROOT, "actions");
   const SNAPS = join(ROOT, "tmp", "studio3d");
   const HELD_OUT = heldOut ? resolve(heldOut) : null;
   const ENTRY = worldEntry(ROOT);
@@ -406,9 +408,17 @@ export function studio3dConfig({
           const held = heldRaw();
           const hands = handsRaw();
           const data = worldData(ROOT);
+          const lib = libraryOf(ROOT, data);
+          // hash của file thắng (repo hay lớp chung): Lưu hành động của repo kiểm nó
+          const actionsHash = {};
+          for (const a of lib.actions) {
+            const f = join(a.layer === "repo" ? ACTIONS : COMMON.actions, `${a.name}.json`);
+            if (existsSync(f)) actionsHash[a.name] = sha(readFileSync(f));
+          }
           return {
             root: ROOT,
-            ...libraryOf(ROOT, data),
+            ...lib,
+            actionsHash,
             data,
             heldRaw: held.raw,
             heldHash: held.hash,
@@ -544,6 +554,52 @@ export function studio3dConfig({
         }),
       );
 
+      // hành động của repo: ghi `actions/<tên>.json`. `hash: null` là file mới của repo (hành động lớp chung lưu lần đầu đè
+      // bản chung; `create` thêm điều kiện tên chưa có ở cả hai lớp — Lưu thành hành động mới)
+      server.middlewares.use(
+        "/api/action",
+        route(async (req, name) => {
+          if (req.method !== "POST") throw new HttpError(405, "chỉ POST");
+          if (!NAME.test(name)) throw new HttpError(400, `tên hành động \`${name}\` sai`);
+          const { action, hash, create } = await readBody(req);
+          const file = join(ACTIONS, `${name}.json`);
+          const common = join(COMMON.actions, `${name}.json`);
+          const what = `actions/${name}.json`;
+          return serial(file, async () => {
+            const check = (now) => {
+              if (hash === null) {
+                if (now !== null)
+                  throw new HttpError(
+                    409,
+                    `${what} đã có — nạp lại (R) rồi sửa, hay đặt tên khác`,
+                    {
+                      conflict: true,
+                      hash: sha(now),
+                    },
+                  );
+                if (create && existsSync(common))
+                  throw new HttpError(409, `lớp chung đã có hành động \`${name}\` — đặt tên khác`);
+              } else fresh(now, hash, what);
+            };
+            const buf = existsSync(file) ? readFileSync(file) : null;
+            check(buf);
+            const parsed = (await core()).parseAction(action);
+            if (!parsed.success)
+              throw new HttpError(400, `hành động không qua schema: ${parsed.error.message}`);
+            const fmt = (await format)(file);
+            // file mới của hành động lớp chung: viết theo lối của bản chung
+            const like = buf ?? (!create && existsSync(common) ? readFileSync(common) : null);
+            const body = like
+              ? await formatLike(like.toString("utf8"), action, fmt)
+              : await fmt(`${JSON.stringify(action, null, 2)}\n`);
+            const now = existsSync(file) ? readFileSync(file) : null;
+            check(now);
+            writeWithBak(file, body, now);
+            return { file, raw: action, hash: sha(body) };
+          });
+        }),
+      );
+
       // dáng tay của thư viện: ghi `hands/<tên>.json` của repo (`hash: null` là dáng mới — file đã có thì 409)
       server.middlewares.use(
         "/api/hands",
@@ -639,7 +695,7 @@ export function isTailnetOrLocal(addr = "") {
   return !!m && Number(m[1]) >= 64 && Number(m[1]) < 128;
 }
 
-/** Nghe mọi giao diện nhưng chỉ trả lời localhost và tailnet: trang có đường ghi `scenes/`, `held/`, `hands/` */
+/** Nghe mọi giao diện nhưng chỉ trả lời localhost và tailnet: trang có đường ghi `scenes/`, `held/`, `hands/`, `actions/` */
 const tailnetGate = {
   name: "studio3d-tailnet",
   configureServer(server) {
@@ -653,8 +709,8 @@ const tailnetGate = {
 
 /**
  * Chạy Studio 3D cho repo video `dir`. Mặc định nghe mọi giao diện nhưng chỉ trả lời localhost và tailnet (`tailnetGate`):
- * trang ghi thẳng `scenes/`, `held/`, `hands/` của repo. `host` khai (`--host`) là nghe đúng địa chỉ ấy, không chặn — mở cả
- * ba đường ghi ra mạng ấy. `heldOut` trả về là thư mục ghi món khi đổi hướng (`STUDIO3D_HELD_OUT`).
+ * trang ghi thẳng `scenes/`, `held/`, `hands/`, `actions/` của repo. `host` khai (`--host`) là nghe đúng địa chỉ ấy, không chặn — mở cả
+ * bốn đường ghi ra mạng ấy. `heldOut` trả về là thư mục ghi món khi đổi hướng (`STUDIO3D_HELD_OUT`).
  */
 export async function serveStudio3d({ dir = ".", port = 5180, host, heldOut } = {}) {
   const { createServer } = await import("vite");

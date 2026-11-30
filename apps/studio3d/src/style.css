@@ -1638,7 +1638,9 @@ body.library #handsAt,
 body.library #sceneBody,
 body:not(.library) #libBody,
 body:not(.library) #libCard,
-body.library #side .sidebody > :not(#libCard, #genCard),
+body:not(.library) #actCard,
+body.gen #actCard,
+body.library #side .sidebody > :not(#libCard, #genCard, #actCard),
 body:not(.gen) #genBody,
 body:not(.gen) #genCard,
 body.gen #libBody,
@@ -2148,4 +2150,158 @@ button.gcheck.on {
 .gfield .gerr {
   font-size: 11px;
   color: #e88a80;
+}
+
+/* Soạn hành động (`#actCard`, Thư viện): mốc, ease, thanh kéo góc từng khớp; dấu mốc `.akey` trên thanh tua */
+#actCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+#actCard button.wide {
+  width: 100%;
+}
+
+#actCard button.accent {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+#actCard .ahead,
+#actCard .arow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+#actCard .ahead b {
+  margin-right: auto;
+  color: var(--accent);
+}
+
+#actCard .ahead button,
+#actCard .arow button {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+
+#actCard .ahead .dirty {
+  color: var(--accent);
+}
+
+#actCard .arow select.akeys {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+#actCard .arow input[type="number"] {
+  width: 64px;
+}
+
+#actCard .arow select {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+#actCard .anote {
+  margin: 0;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+#actCard .anote.warn {
+  color: #e8c26a;
+}
+
+#actCard .anote.err {
+  color: #ff8a80;
+  white-space: pre-wrap;
+}
+
+#actCard details.agroup {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 2px 6px 4px;
+}
+
+#actCard details.agroup summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13px;
+  padding: 2px 0;
+}
+
+#actCard details.agroup > :not(summary) {
+  margin-top: 4px;
+}
+
+#actCard .aslot {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr) 68px;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+}
+
+#actCard .aslot select {
+  grid-column: 2 / 4;
+  min-width: 0;
+}
+
+#actCard .aslot .alabel {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+#actCard .aslot input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+#actCard .aslot input[type="number"] {
+  width: 100%;
+  min-width: 0;
+  font-size: 12px;
+}
+
+#actCard .aslot.warn .alabel,
+#actCard .aslot.warn input[type="number"] {
+  color: #e8c26a;
+}
+
+#actCard .aslot.warn input[type="range"] {
+  accent-color: #e8c26a;
+}
+
+#marks button.akey {
+  top: 2px;
+  min-width: 16px;
+  padding: 0 3px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 10px;
+  line-height: 12px;
+}
+
+#marks button.akey.on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #1b1a17;
+}
+
+#actCard .akeep {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
 }

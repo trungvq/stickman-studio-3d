@@ -19,6 +19,7 @@ import {
   isTailnetOrLocal,
   sceneWithHands,
   serveStudio3d,
+  sha,
   writeWithBak,
 } from "./studio3d.mjs";
 import * as T from "./templates.mjs";
@@ -216,7 +217,7 @@ describe("sceneWithHands", () => {
 });
 
 describe(
-  "stickman studio: /api/scene, /api/held, /api/hands, /api/library",
+  "stickman studio: /api/scene, /api/held, /api/hands, /api/library, /api/action",
   { timeout: 120_000 },
   () => {
     let dir;
@@ -540,6 +541,54 @@ describe(
       assert.ok(j.heldOpts);
       const post = await fetch(`${base}/api/library`, { method: "POST" });
       assert.equal(post.status, 405);
+      assert.equal(j.actionsHash[action], sha(readFileSync(join(dir, `actions/${action}.json`))));
+      assert.ok(j.actionsHash[j.actions.find((e) => e.layer === "common").name]);
+    });
+
+    it("/api/action: lớp chung lưu lần đầu (`hash: null`) thành file repo, sửa kiểm hash, `create` không đè tên có sẵn", async () => {
+      const name = commonNames(COMMON.actions, rig.parseAction)[1];
+      const raw = readJson(join(COMMON.actions, `${name}.json`));
+      const path = join(dir, `actions/${name}.json`);
+      let r = await post(`/api/action?name=${name}`, {
+        action: { ...raw, note: "một" },
+        hash: null,
+      });
+      let out = await r.json();
+      assert.equal(r.status, 200, out.error);
+      assert.equal(readJson(path).note, "một");
+      assert.equal((await (await fetch(`${base}/api/library`)).json()).actionsHash[name], out.hash);
+      r = await post(`/api/action?name=${name}`, { action: raw, hash: null });
+      assert.equal(r.status, 409);
+      r = await post(`/api/action?name=${name}`, { action: raw, hash: "0".repeat(64) });
+      assert.equal(r.status, 409);
+      r = await post(`/api/action?name=${name}`, {
+        action: { ...raw, note: "hai" },
+        hash: out.hash,
+      });
+      out = await r.json();
+      assert.equal(r.status, 200, out.error);
+      assert.equal(readJson(path).note, "hai");
+      assert.equal(JSON.parse(readFileSync(`${path}.bak`, "utf8")).note, "một");
+      const other = commonNames(COMMON.actions, rig.parseAction)[2];
+      r = await post(`/api/action?name=${other}`, { action: raw, hash: null, create: true });
+      assert.equal(r.status, 409);
+      assert.ok(!existsSync(join(dir, `actions/${other}.json`)));
+      r = await post("/api/action?name=moi-3d", {
+        action: { ...raw, name: "moi-3d" },
+        hash: null,
+        create: true,
+      });
+      assert.equal(r.status, 200, (await r.json()).error);
+      r = await post("/api/action?name=hong-3d", {
+        action: { keys: [] },
+        hash: null,
+        create: true,
+      });
+      assert.equal(r.status, 400);
+      assert.match((await r.json()).error, /schema/);
+      r = await post(`/api/action?name=${encodeURIComponent("../x")}`, { action: raw, hash: null });
+      assert.equal(r.status, 400);
+      assert.ok(!existsSync(join(dir, "actions/hong-3d.json")));
     });
   },
 );
