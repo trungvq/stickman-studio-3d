@@ -1,10 +1,10 @@
 import { PanelSchema, type Bib, type Panel } from "./schema";
 
-/** Tâm dây vai vắt qua đỉnh vai ở chỗ khối nửa rộng bấy nhiêu px: ngoài miệng cổ (như dây áo ba lỗ) */
-const STRAP_TOP = 25;
 /** Chân dây sau lưng: tâm cách đường giữa lưng bấy nhiêu px, dây chéo thì ở bên kia trục */
 const CROSS_FOOT = 16;
 const STRAIGHT_FOOT = 20;
+/** Số đoạn của mép dây mặt trước */
+const STRAP_STEPS = 8;
 /** `y` dưới gấu: mảng dồn về gấu */
 const BELOW = -200;
 
@@ -16,6 +16,8 @@ const panel = (p: Partial<Panel>) => PanelSchema.parse(p);
  */
 export interface BibFrame {
   side: (up: number, back: boolean) => number;
+  /** Như `side` nhưng tới điểm cách trục `half` px trên hình chiếu; quá bề ngang thì tới sườn */
+  across: (up: number, half: number, back: boolean) => number;
   ridge: (half: number) => number;
 }
 
@@ -25,7 +27,7 @@ export interface BibFrame {
  * docs/12-trang-phuc-3d.md#yếm
  */
 export function bibPanels(bib: Bib, f: BibFrame): Panel[] {
-  const { color: fill, top, width: w, flare, waist, strap, line } = bib;
+  const { color: fill, top, width: w, flare, waist, strap, shoulder, line } = bib;
   const W = w + flare;
   const out: Panel[] = [];
   if (bib.band)
@@ -57,21 +59,24 @@ export function bibPanels(bib: Bib, f: BibFrame): Panel[] {
   );
   // dây: mặt trước từ mép trên mảng ngực lên sườn ở đỉnh vai, mặt sau từ đó xuống cạp; ở đỉnh vai mép gần cổ cao hơn
   const h = strap / 2;
+  const sx = bib.strapAt ?? w - h;
   const foot = top - 1;
   const low = bib.band ? waist - 2 : waist;
-  const [rIn, rOut] = [f.ridge(STRAP_TOP - h), f.ridge(STRAP_TOP + h)];
+  const [rIn, rOut] = [f.ridge(shoulder - h), f.ridge(shoulder + h)];
+  // mặt trước đi thẳng trên hình chiếu từ chân dây lên đỉnh vai: nội suy theo cung thì dây phình ra sườn
+  const edge = (x0: number, x1: number, r: number) =>
+    Array.from({ length: STRAP_STEPS + 1 }, (_, i): [number, number] => {
+      const u = i / STRAP_STEPS;
+      const up = foot + (r - foot) * u;
+      return [i === STRAP_STEPS ? f.side(r, false) : f.across(up, x0 + (x1 - x0) * u, false), up];
+    });
   out.push(
     panel({
       fill,
       line,
       mirror: true,
       clip: "body",
-      pts: [
-        [w - strap, foot],
-        [w, foot],
-        [f.side(rOut, false), rOut],
-        [f.side(rIn, false), rIn],
-      ],
+      pts: [...edge(sx - h, shoulder - h, rIn), ...edge(sx + h, shoulder + h, rOut).reverse()],
     }),
   );
   const [x0, x1] =
@@ -111,7 +116,7 @@ export function bibPanels(bib: Bib, f: BibFrame): Panel[] {
         fill: bib.buttons,
         line: 0.4,
         mirror: true,
-        x: w - h,
+        x: sx,
         y: top - 3,
         size: 2 * r,
         path: "M50 0 Q100 0 100 50 Q100 100 50 100 Q0 100 0 50 Q0 0 50 0 Z",

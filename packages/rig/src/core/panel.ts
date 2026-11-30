@@ -285,20 +285,25 @@ export function necklineAt(s: Surface) {
 
 /** Khung mặt khối `s` cho yếm (`bibPanels`), độ cao theo hệ `from: "hip"` */
 function bibFrame(s: Surface, height: number): BibFrame {
+  const across = (up: number, half: number, back: boolean) => {
+    const y = Math.min(s.yH, Math.max(s.yC, -up * height));
+    const a = Math.max(s.a(y), 1e-6);
+    if (!s.depth) return Math.min(half, a);
+    const d = Math.max(s.depth(y, back), 1e-6);
+    const end = half < a ? Math.asin(half / a) : Math.PI / 2;
+    let acc = 0;
+    for (let i = 0; i < ARC_STEPS; i++) {
+      const tm = ((i + 0.5) / ARC_STEPS) * end;
+      acc += Math.hypot(a * Math.cos(tm), d * Math.sin(tm)) * (end / ARC_STEPS);
+    }
+    // lùi vào trong sườn một chút: điểm đúng phần tư chu vi bị coi là mép khối
+    return half < a ? acc : acc * 0.995;
+  };
   return {
     side(up, back) {
-      const y = Math.min(s.yH, Math.max(s.yC, -up * height));
-      const a = Math.max(s.a(y), 1e-6);
-      if (!s.depth) return a;
-      const d = Math.max(s.depth(y, back), 1e-6);
-      let acc = 0;
-      for (let i = 0; i < ARC_STEPS; i++) {
-        const tm = ((i + 0.5) / ARC_STEPS) * (Math.PI / 2);
-        acc += Math.hypot(a * Math.cos(tm), d * Math.sin(tm)) * (Math.PI / 2 / ARC_STEPS);
-      }
-      // lùi vào trong sườn một chút: điểm đúng phần tư chu vi bị coi là mép khối
-      return acc * 0.995;
+      return across(up, Infinity, back);
     },
+    across,
     ridge(half) {
       // nửa rộng tăng dần từ mép trên xuống vành vai
       let [lo, hi] = [s.yC, s.yS];

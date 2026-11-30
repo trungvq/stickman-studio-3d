@@ -573,6 +573,10 @@ export const BibSchema = z.object({
   band: z.boolean().default(true),
   /** Bản dây vai */
   strap: z.number().positive().default(6),
+  /** Tâm dây vắt qua đỉnh vai ở chỗ khối nửa rộng bấy nhiêu; nhỏ là sát cổ, dưới mép cổ áo thì cổ áo che dây */
+  shoulder: z.number().positive().default(25),
+  /** Tâm chân dây ở mép trên mảng ngực, cách đường giữa bấy nhiêu; bỏ trống là sát góc (`width − strap / 2`) */
+  strapAt: z.number().positive().optional(),
   /** Dây sau lưng: `cross` chéo chữ X, `straight` thẳng song song */
   back: z.enum(["cross", "straight"]).default("cross"),
   /** Cúc ở chân dây trước ngực; `false` là không có */

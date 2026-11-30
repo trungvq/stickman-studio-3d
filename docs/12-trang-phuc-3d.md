@@ -1578,13 +1578,14 @@ trên mặt khối, nên yếm cong theo thân, gập theo đùi khi ngồi, khu
 | `waist` | 16 | Cạp — chỗ mảng ngực gặp vòng cạp, chân dây sau lưng — cao hơn hông bấy nhiêu, nhân `rig.height` |
 | `band` | `true` | Vòng cạp quanh khối từ cạp xuống gấu áo (quần yếm); `false` chỉ mảng ngực và dây (tạp dề yếm) |
 | `strap` | 6 | Bản dây vai |
+| `shoulder` | 25 | Tâm dây vắt qua đỉnh vai ở chỗ khối nửa rộng bấy nhiêu px; nhỏ là dây sát cổ |
 | `back` | `cross` | Dây sau lưng: `cross` chéo chữ X, chân dây ở bên kia trục; `straight` thẳng xuống hai bên |
 | `buttons` | `#cfc8b8` | Màu cúc ở chân dây trước ngực; `false` là không có |
 | `pocket` | `false` | Túi ngực: khung viền giữa mảng ngực (cần mảng ngực cao quá `30` px) |
 | `line` | 0.5 | Nét viền, lần nét thân |
 
 - **Dây vắt qua đỉnh vai.** Mặt trước dây đi từ mép trên mảng ngực lên sườn (kinh độ `90`) ở độ cao trên mặt vát vai nơi
-  khối nửa rộng `25 ± strap / 2` px — ngoài miệng cổ, như dây áo ba lỗ —; mặt sau đi tiếp từ đó xuống cạp. Hai mép dây
+  khối nửa rộng `shoulder ± strap / 2` px — mặc định ngoài miệng cổ, như dây áo ba lỗ —; mặt sau đi tiếp từ đó xuống cạp. Hai mép dây
   qua đỉnh vai ở hai độ cao khác nhau nên dây giữ bản rộng qua vai.
 - **Yếm nổi trên áo trong, cà vạt** (`PANEL_LIFT.bib` `1.2` px, trên áo trong `1`, cà vạt `1.05`): yếm che phần cổ V,
   cà vạt dưới nó như vải mặc ngoài. Hình in và thẻ tên của áo có yếm nổi trên yếm (`1.5` px), in được lên yếm.
