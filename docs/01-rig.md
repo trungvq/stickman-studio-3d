@@ -1814,13 +1814,23 @@ hông. Không khai thì người 3D là người que, từng điểm ảnh.
   với người que (`shoulderDrop` không dùng) — `act` và `actJoints` cùng đọc `roots3` nên vẫn trùng.
   `bicep` nhân gốc ống tay `1 + bicep` và nở vòng ấy từ đúng điểm tiếp xúc vát vai: vai và bắp tay lồi
   ra ngoài sườn áo mà viền vẫn liền, khớp vai thấp xuống theo.
+  Ống cánh tay trên và ống phủ của nó dựng lưới dày hơn ống chi khác (`QUALITY.arm` ở `stickman.ts`: `12` vòng mút,
+  `48` cạnh quanh ống): tay đưa ra trước, mép giao ống tay với thân áo là viền nách — tay áo khác màu thân (gilê)
+  thì viền ấy lộ rõ, lưới thưa là gãy khúc thành răng cưa.
 - **Thân áo nhường chỗ cho tay.** Bề ngang vai của người mặc đồ là thân cộng hai cánh tay, như khớp vai
   người thật nằm ngoài lồng ngực: dưới tâm gốc vai, sườn áo lùi tới cách mép trong khuỷu tay buông một
   `CLAD_GAP` (`2` px), chuyển êm trong bán kính nắp vai (`cladProfile`); dưới khuỷu sườn áo được nở theo
   mép trong cẳng tay (`armSide`, `armInner`), nên áo suông hay hông rộng thành dáng quả lê mà không lấn
   vào tay. `roots3` trả chỗ ấy ở `room`; thân áo, nét, khuy, khối hông và va chạm dựng theo mặt cắt đã lùi.
   Chỗ trống ấy, góc choãi và bàn tay xoè đo trên chính tay buông (`RIG.upperArm`, `RIG.foreArm`).
-  Góc vai giữ nguyên nên nắp tay vẫn ôm góc vai. Nửa bề sâu từng hàng là `CLAD_DEPTH` (`0,95`) lần nửa
+  Góc vai giữ nguyên nên nắp tay vẫn ôm góc vai.
+  **Gilê** (`vestCut`: người mặc đồ, tay áo phủ tay mà khác màu thân áo, thân áo không màu da; `vestOf` đọc theo đồ đang
+  mặc, `room.vest`): vai giữ dáng áo thường, sườn dưới gốc vai lùi về `armSide` trong `VEST.carve` (`3`) lần bán kính nắp
+  vai thay vì một lần — không gờ lõm dưới vai —, hàng mặt cắt trong quãng ấy cách nhau không quá `VEST.step` (`1` px). Tay
+  buông lấn vào thân trong quãng ấy nên `armPierce` bỏ quãng `VEST.carve + 1` lần bán kính nắp vai quanh khớp vai. Nách
+  khoét là hai mảng màu tay áo dưới mọi mảng áo, trước và sau như nhau: mép (`armholeAt`, đo theo bề ngang) dựng đứng ở dải
+  vai cách tâm gốc vai `VEST.strap` (`0,4`) lần bán kính nắp vai vào phía cổ, dưới tâm gốc vai cong một phần tư elip ra
+  tới sườn ở đáy nách, thấp hơn tâm gốc vai `VEST.depth` (`2,6`) lần. Gốc vai và góc choãi như áo thường. Nửa bề sâu từng hàng là `CLAD_DEPTH` (`0,95`) lần nửa
   rộng — dày hơn `TORSO_DEPTH` của người que — nhưng không quá `CLAD_DEPTH · armSide`, nên dưới vai ngực và lưng
   phẳng một mạch; trên ngang ngực bề sâu theo `chestDepth` như người que ([12](12-trang-phuc-3d.md#ngực-và-lưng-nhìn-nghiêng)). Từ khớp hông (gấu cao hơn thì từ gấu) xuống gấu, sườn áo
   không hẹp hơn mép ngoài gốc đùi ở độ cao ấy cộng `THIGH_CLEAR` (`1` px), kể cả ở góc bo gấu, nở dần trong `THIGH_RAMP`

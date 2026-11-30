@@ -258,8 +258,8 @@ function printMesh(p: PrintPart, ink: string) {
  * `human`: người đầu `human`, nửa rộng cổ nhân bấy nhiêu (`humanNeckWidth`): miệng cổ áo nới theo (`torsoMesh`). `trouser`: màu quần
  * (mảng `trouser`) lộ trong khe áo phanh vạt.
  */
-export function sculptTorso(spine: THREE.Object3D, { garment, rig, color, accent, ink, skin, trouser, arm, tuck = Infinity, sil, lap, neck, cloth, human }: { garment?: Partial<Garment>; rig: Rig; arm?: ArmRoom; tuck?: number; sil?: number; lap?: Lap; neck?: NeckWear; cloth?: THREE.Material; human?: number } & Palette) {
-  const t = torsoMesh(garment, rig, arm, neck, human);
+export function sculptTorso(spine: THREE.Object3D, { garment, rig, color, accent, ink, skin, trouser, arm, tuck = Infinity, sil, lap, neck, cloth, human, armhole }: { garment?: Partial<Garment>; rig: Rig; arm?: ArmRoom; tuck?: number; sil?: number; lap?: Lap; neck?: NeckWear; cloth?: THREE.Material; human?: number; armhole?: string } & Palette) {
+  const t = torsoMesh(garment, rig, arm, neck, human, armhole);
   const pal = { color, accent, ink, skin, trouser };
   const matOf = (fill: MarkFill, soft = 1) => npr({ color: colorOf(fill, pal), stipple: 0.05, stippleScale: 3, soft });
   const inkMat = clothLineMat(ink, color);

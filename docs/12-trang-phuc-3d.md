@@ -1302,7 +1302,9 @@ Chỉ áo khoác cổ V (`suit`, `blazer`, `cardigan`, `jumper`) dựng nó; ki�
 mảng là hình in, không có chân cổ, và không khớp nút cà vạt khi người quay.
 
 **Gilê ngoài sơ mi** (sommelier, bồi bàn, bartender) không có kiểu riêng: thân áo không tay là thân áo dựng khối màu gilê,
-tay áo là ống `palette.sleeve*` màu sơ mi, áo trong trắng và cà vạt ở cổ chữ V. Hai bộ:
+tay áo là ống `palette.sleeve*` màu sơ mi, áo trong trắng và cà vạt ở cổ chữ V. Tay áo khác màu thân áo thì thân tự khoét
+nách: vai ngoài dải vai và nách mang màu tay áo, mép nách cong trơn ([01](01-rig.md#người-3d-mặc-đồ), `vestCut`,
+`armholeAt`) — không cần mảng `panels` nào. Hai bộ:
 
 - `cardigan` — cổ V viền gân, ba cúc: gilê thường. Bo gấu của kiểu nằm dưới tạp dề hay cạp quần.
 - `suit` — có ve nổi khối: gilê có ve, nhìn gần như áo vest cụt tay.

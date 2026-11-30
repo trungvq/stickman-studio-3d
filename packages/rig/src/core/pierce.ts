@@ -1,4 +1,13 @@
-import { actJoints, BONES3, roots3, torsoSection, type ActInput, type ActJoint } from "./act3";
+import {
+  actJoints,
+  BONES3,
+  roots3,
+  torsoSection,
+  VEST,
+  vestOf,
+  type ActInput,
+  type ActJoint,
+} from "./act3";
 import { limbWidths, wornPalette, type CharacterData } from "./schema";
 import { profileAt, wornSkirt } from "./skirtShape";
 import { garmentOf, profile } from "./torso";
@@ -64,6 +73,7 @@ export function armPierce(
   const w = limbWidths(pal);
   const room = pal.clad
     ? roots3(c.pieces.torso.garment, c.rig, {
+        vest: vestOf(c),
         clad: true,
         sleeve: w.sleeve,
         trouser: w.trouser,
@@ -80,7 +90,7 @@ export function armPierce(
     room,
   );
   /** Người mặc đồ: quanh khớp vai trong bán kính này (px) là nắp vai, cánh tay choãi rộng (bụng phệ) còn nằm trong thân */
-  const capZone = room ? 2 * room.cap : 0;
+  const capZone = room ? (room.vest ? VEST.carve + 1 : 2) * room.cap : 0;
   const [yTop, yBot] = [pts[0][1], pts[pts.length - 1][1]];
   // hệ thân: trục lên từ hông tới cổ, trục ngang qua hai vai (trái trừ phải), chiều tiến ra trước ngực
   const hip = j.hip;

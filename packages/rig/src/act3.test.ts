@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, type Acting } from './act';
-import { actJoints, actPalms, actReach, armInner, armSide, CLAD_DEPTH, CLAD_GAP, cladArm, cladProfile, cladThigh, roots3, SPLAY3, THIGH_CLEAR, THIGH_RAMP, type ActJoint } from './core/act3';
+import { actJoints, actPalms, actReach, armInner, armSide, CLAD_DEPTH, CLAD_GAP, cladArm, cladProfile, cladThigh, roots3, SPLAY3, THIGH_CLEAR, THIGH_RAMP, armholeAt, VEST, vestCut, type ActJoint } from './core/act3';
 import { D, RIG } from './core/constants';
 import { prefPole } from './core/elbow';
 import { HAND_BONES } from './core/hand';
 import { defaultCharacter, limbWidths, SkirtSchema } from './core/schema';
-import { garmentOf, profile } from './core/torso';
+import { garmentOf, lerpAt, profile } from './core/torso';
 import type { Figure } from './stickman';
 
 vi.setConfig({ testTimeout: 30_000 });
@@ -180,6 +180,45 @@ describe('actJoints', () => {
         if (y > room.at[1] + room.cap) expect(a, `${w} ${height} ${hipHalf} y ${y}`).toBeLessThanOrEqual(armSide(room, y) + slack + 1e-9);
         if (y < room.at[1] + room.len[0] * Math.cos(r.splay)) expect(depth[i]).toBeLessThanOrEqual(CLAD_DEPTH * room.side + 1e-9);
       });
+    }
+  });
+
+  it('gilê (tay áo khác màu thân): sườn dưới gốc vai lùi thoải hơn, nách khoét từ dải vai cong ra sườn', () => {
+    const c = defaultCharacter();
+    expect(vestCut({ clad: true, sleeve: '#E8E4DA', color: '#6e6a3e', skin: '#f0d9b8' })).toBe(true);
+    expect(vestCut({ clad: true, sleeve: '#6E6A3E', color: '#6e6a3e' })).toBe(false);
+    expect(vestCut({ clad: true, sleeve: '#fff', color: '#ffffff' })).toBe(false);
+    expect(vestCut({ clad: true, sleeve: '#E8E4DA', color: '#6e6a3e', sleeveLength: 0 })).toBe(false);
+    expect(vestCut({ clad: true, sleeve: '#E8E4DA', color: '#f0d9b8', skin: '#F0D9B8' })).toBe(false);
+    expect(vestCut({ sleeve: '#E8E4DA', color: '#6e6a3e' })).toBe(false);
+    for (const style of ['cardigan', 'suit', 'tshirt'] as const) {
+      const g = { style }, b = { clad: true, sleeve: 14, trouser: 16 };
+      const room = roots3(g, c.rig, { ...b, vest: true }).room!, plain = roots3(g, c.rig, b).room!;
+      expect(room.at).toEqual(plain.at);
+      expect(room.splay).toBe(plain.splay);
+      const pr = profile(garmentOf(g, true, c.rig), c.rig, c.rig.stroke / 2).pts;
+      const vest = cladProfile(pr, room).pts, flat = cladProfile(pr, plain).pts;
+      const yEnd = room.at[1] + VEST.carve * room.cap;
+      const flatAt = (y: number) => lerpAt(flat, y, 1, 0), rawAt = (y: number) => lerpAt(pr, y, 1, 0);
+      vest.forEach(([a, y], i) => {
+        if (y > yEnd) return;
+        expect(a, `${style} y ${y}`).toBeGreaterThanOrEqual(flatAt(y) - 1e-9);
+        expect(a, `${style} y ${y}`).toBeLessThanOrEqual(rawAt(y) + 1e-9);
+        if (i) expect(y - vest[i - 1][1], `${style} y ${y}`).toBeLessThanOrEqual(VEST.step + 1e-9);
+      });
+      const below = (pts: [number, number][]) => pts.filter(([, y]) => y > yEnd);
+      expect(below(vest)).toEqual(below(flat));
+      // mép nách: đứng ở dải vai trên tâm gốc vai, ra dần tới sườn, hết ở đáy nách
+      const strap = room.at[0] - VEST.strap * room.cap, bottom = room.at[1] + VEST.depth * room.cap;
+      expect(armholeAt(room, room.at[1] - 5, 60)).toBe(strap);
+      let last = strap;
+      for (let y = room.at[1]; y < bottom; y += 0.5) {
+        const x = armholeAt(room, y, 40);
+        expect(x).toBeGreaterThanOrEqual(last - 1e-9);
+        expect(x).toBeLessThanOrEqual(40 + 1e-9);
+        last = x;
+      }
+      expect(armholeAt(room, bottom, 40)).toBe(Infinity);
     }
   });
 

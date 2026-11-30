@@ -1,5 +1,5 @@
 import { ShapeUtils, Vector2 } from 'three';
-import { torsoSection, type ArmRoom } from './core/act3';
+import { armholeAt, torsoSection, VEST, type ArmRoom } from './core/act3';
 import { D } from './core/constants';
 import type { Garment } from './core/schema';
 import {
@@ -99,11 +99,16 @@ export interface NeckWear { drape?: Partial<Drape>; shades?: Partial<Shades>; ne
 const NECK_SKIN = { lift: 0.3, rows: 6 } as const;
 const lerp3 = (p: Vec3, q: Vec3, t: number): Vec3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
 
+/** Nách khoét gilê nổi khỏi mặt khối bấy nhiêu px, dưới mọi mảng áo (`PANEL_LIFT`) */
+const ARMHOLE_LIFT = 0.1;
+/** Đáy nách gilê, lần bán kính nắp vai dưới tâm gốc vai: như `VEST.depth` của lõi */
+const ARMHOLE_DEPTH = VEST.depth;
+
 /**
  * `arm` có là người `clad`: vát vai `cladSlope`, sườn áo lùi theo `cladProfile`. `neck`: khăn vắt vai, kính gài nẹp
- * (`pieces.neck`), khối kín đè lên thân và nắp vai
+ * (`pieces.neck`), khối kín đè lên thân và nắp vai. `armhole`: màu tay áo của gilê (`arm.vest`), tô nách khoét (`armholeAt`)
  */
-export function torsoMesh(raw: Partial<Garment> | undefined, rig: Rig, arm?: ArmRoom, neck?: NeckWear, human?: number): TorsoMesh {
+export function torsoMesh(raw: Partial<Garment> | undefined, rig: Rig, arm?: ArmRoom, neck?: NeckWear, human?: number, armhole?: string): TorsoMesh {
   const g0 = garmentOf(raw, !!arm, rig);
   const def = GARMENT_STYLES[g0.style];
   const pr = profile(g0, rig, rig.stroke / 2);
@@ -331,6 +336,21 @@ export function torsoMesh(raw: Partial<Garment> | undefined, rig: Rig, arm?: Arm
     if (m.fill) out.fills.push({ ...fillMesh(pts, m.lift), fill: m.fill });
     // viền mảng tô nhạt (`ink`): ống nét pha màu nét về màu áo
     if (m.k > 0) out.lines.push({ pts: pts.map((p) => onTorso(p)), k: m.k, ...(m.ink !== undefined && m.ink < 1 && { ink: m.ink }) });
+  }
+  // nách khoét của gilê: hai mảng màu tay áo dưới mọi mảng áo, mép là `armholeAt` đo theo bề ngang trên mặt cắt
+  if (arm?.vest && armhole) {
+    const y1 = arm.at[1] + ARMHOLE_DEPTH * arm.cap;
+    const ys: number[] = [];
+    for (let y = pts[0][1]; y < y1; y += 1) if (aAt(y) > armholeAt(arm, y, aAt(y))) ys.push(y);
+    if (ys.length) {
+      ys.push(y1);
+      const lon = (y: number) => Math.min(90, at(Math.min(armholeAt(arm, y, aAt(y)), aAt(y)), y)[0]);
+      const half: SP[] = [...ys.map((y): SP => [lon(y), y]), ...ys.slice(0, -1).reverse().map((y): SP => [180 - lon(y), y])];
+      for (const poly of [half, half.map(([l, y]): SP => [-l, y]).reverse()]) {
+        const m = gridMesh([...poly, poly[0]], ARMHOLE_LIFT);
+        out.fills.push({ pts: m.pts, tris: m.tris, fill: armhole as MarkFill, decal: { lift: ARMHOLE_LIFT, normals: m.normals } });
+      }
+    }
   }
   // mảng cùng màu cùng độ nổi gộp một lưới: hoạ tiết là hàng trăm mảnh nhỏ
   const merged = new Map<string, TorsoMesh['fills'][number]>();

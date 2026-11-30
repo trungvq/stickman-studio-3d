@@ -479,6 +479,8 @@ describe('áo khoác vạt mở, hình in, thẻ tên', () => {
           src: 'sculpt',
           garment: GarmentSchema.parse({ style: 'tshirt', hem: 30, panels: [{ fill: '#ff0000' }, { pattern: { width: 4, gap: 4 } }] }),
         };
+        // tay áo cùng màu thân: không phải gilê, không có mảng nách khoét
+        c.palette.sleeve = c.pieces.torso.color ?? c.palette.garment;
       }, { seated });
       const decals = f.spine.children.filter((o) => (o as THREE.Mesh).material && !((o as THREE.Mesh).material as THREE.Material).depthWrite && o.renderOrder > 0);
       expect(decals, String(seated)).toHaveLength(2);
@@ -505,6 +507,9 @@ describe('áo khoác vạt mở, hình in, thẻ tên', () => {
     const one = paint('#3aa89c', '#3aa89c');
     expect(torso(one).material).toBe(sleeve(one).material);
     expect(torso(one).geometry.attributes.tint).toBeUndefined();
+    // khác màu là gilê: hai mảng nách khoét màu tay áo
+    const holes = (f: Figure) => f.spine.children.filter((o) => ((o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined)?.depthWrite === false && o.renderOrder > 0);
+    expect(holes(two).length - holes(one).length).toBe(2);
   });
 });
 

@@ -133,7 +133,60 @@ export interface ArmRoom {
   side: number;
   /** Gốc đùi: tâm cách trục, bán kính, px (`cladThigh`) */
   thigh?: readonly [number, number];
+  /** Gilê (`vestCut`): sườn áo lùi theo tay thoải hơn (`VEST.carve`), nách khoét màu tay áo (`armholeAt`) */
+  vest?: boolean;
 }
+
+/**
+ * Gilê, theo bán kính nắp vai `cap`: sườn áo dưới gốc vai lùi về `armSide` trong `carve` lần `cap` (áo thường một lần) —
+ * không gờ dưới vai; hàng mặt cắt trong quãng ấy cách nhau không quá `step` px. Nách khoét: mép dải vai cách tâm gốc vai
+ * `strap` lần `cap` vào phía cổ, đáy nách thấp hơn tâm gốc vai `depth` lần `cap`
+ */
+export const VEST = { carve: 3, step: 1, strap: 0.4, depth: 2.6 } as const;
+
+/**
+ * Mép nách gilê ở độ cao `y` (px nhóm thân): bề ngang từ trục mà ngoài đó thân áo mang màu tay áo, trên mặt cắt nửa rộng
+ * `a`. Trên tâm gốc vai mép dựng đứng ở dải vai, dưới đó cong một phần tư elip ra tới sườn ở đáy nách; dưới đáy nách là
+ * `Infinity`
+ */
+export function armholeAt(room: Pick<ArmRoom, "at" | "cap">, y: number, a: number) {
+  const x = room.at[0] - VEST.strap * room.cap;
+  const t = (y - room.at[1]) / (VEST.depth * room.cap);
+  if (t >= 1) return Infinity;
+  if (t <= 0 || a <= x) return x;
+  return x + (a - x) * (1 - Math.sqrt(1 - t * t));
+}
+
+const hexKey = (c: string) => {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(c.trim());
+  if (!m) return c.trim().toLowerCase();
+  const h = m[1].length === 3 ? [...m[1]].map((d) => d + d).join("") : m[1].slice(0, 6);
+  return h.toLowerCase();
+};
+
+/**
+ * Thân áo của người mặc đồ là gilê ngoài sơ mi: tay áo phủ tay (`sleeveLength` trên `0`) mà khác màu thân áo, thân áo
+ * không màu da. Khi ấy thân áo khoét nách: vai là nắp ống tay áo, thân không trùm qua gốc tay (`ArmRoom.vest`)
+ */
+export const vestCut = (p: {
+  clad?: boolean;
+  sleeve?: string;
+  color?: string;
+  skin?: string;
+  sleeveLength?: number;
+}) =>
+  !!p.clad &&
+  (p.sleeveLength ?? 1) > 0 &&
+  !!p.sleeve &&
+  !!p.color &&
+  hexKey(p.sleeve) !== hexKey(p.color) &&
+  (!p.skin || hexKey(p.color) !== hexKey(p.skin));
+
+/** `vestCut` của một nhân vật theo đồ đang mặc: màu thân áo là `pieces.torso.color`, không có thì `palette.garment` */
+export const vestOf = (c: Pick<CharacterData, "palette" | "pieces">) => {
+  const pal = wornPalette(c);
+  return vestCut({ ...pal, color: c.pieces.torso.color ?? pal.garment });
+};
 
 /** Mút gốc đùi người mặc đồ dẹt bấy nhiêu lần bán kính, nhô lên trên khớp hông */
 export const THIGH_ROOT = 0.35;
@@ -173,10 +226,12 @@ export const armSide = (room: ArmRoom, y: number) => Math.max(room.side, armInne
  * sườn áo không hẹp hơn mép ngoài gốc đùi (`room.thigh`) ở độ cao ấy cộng `THIGH_CLEAR`, kể cả ở góc bo gấu; nở dần
  * trong `THIGH_RAMP` px phía trên
  */
-export function cladProfile(pts: readonly P2[], room: ArmRoom): { pts: P2[]; depth: number[] } {
+export function cladProfile(src: readonly P2[], room: ArmRoom): { pts: P2[]; depth: number[] } {
+  const carve = (room.vest ? VEST.carve : 1) * room.cap;
+  const pts = room.vest ? denseTo(src, room.at[1] + carve, VEST.step) : src;
   const side = ([a, y]: P2): P2 => {
-    const u = Math.max(0, Math.min(1, (y - room.at[1]) / room.cap));
     const lim = armSide(room, y);
+    const u = Math.max(0, Math.min(1, (y - room.at[1]) / carve));
     return [a > lim ? a + (lim - a) * u * u * (3 - 2 * u) : a, y];
   };
   // gấu cao hơn khớp hông thì chỉ phải phủ mút gốc đùi ở độ cao gấu
@@ -214,6 +269,21 @@ export function cladProfile(pts: readonly P2[], room: ArmRoom): { pts: P2[]; dep
     ];
   });
   return { pts: out, depth: out.map(([a, y]) => CLAD_DEPTH * Math.min(a, armSide(room, y))) };
+}
+
+/** Chèn hàng nội suy để từ mép trên tới `y1` hai hàng liền nhau cách nhau không quá `step` px */
+function denseTo(pts: readonly P2[], y1: number, step: number): P2[] {
+  const out: P2[] = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const [[a0, y0], [a1, ya]] = [pts[i - 1], pts[i]];
+    const n = y0 < y1 ? Math.ceil((Math.min(ya, y1) - y0) / step) : 1;
+    for (let k = 1; k < n; k++) {
+      const yk = y0 + ((Math.min(ya, y1) - y0) * k) / n;
+      out.push([a0 + ((a1 - a0) * (yk - y0)) / (ya - y0), yk]);
+    }
+    out.push(pts[i]);
+  }
+  return out;
 }
 
 /**
@@ -263,6 +333,8 @@ export interface Build3 {
   /** `palette.sleeveFlare`, `palette.sleeveLength`: tay áo loe phủ ngoài tay */
   flare?: number;
   sleeveLength?: number;
+  /** Thân áo là gilê (`vestCut`) */
+  vest?: boolean;
 }
 
 /** Ống tay áo loe rộng hơn ống tay bấy nhiêu lần trước khi cộng phần loe */
@@ -367,7 +439,7 @@ export const roots3 = (garment: Partial<Garment> | undefined, rig: Rig, b?: Buil
   const yW = skirt ? -skirt.rise * h : 0;
   const knee = (thigh * CLAD_TAPER.leg[1]) / CLAD_TAPER.leg[0];
   const roomAt = (splay: number): ArmRoom => {
-    const room = { at, cap, splay, r, len, thigh: [rig.hipHalf, thigh] as const };
+    const room = { at, cap, splay, r, len, thigh: [rig.hipHalf, thigh] as const, vest: !!b.vest };
     return { ...room, side: armInner(room, at[1] + len[0] * Math.cos(splay)) };
   };
   const fits = (splay: number) => {
@@ -611,6 +683,7 @@ export function trunk3(c: ActCharacter, sp: ActInput) {
   const w = limbWidths(pal);
   const skirt = wornSkirt(c.pieces.hem);
   const roots = roots3(c.pieces.torso.garment, c.rig, {
+    vest: vestOf(c),
     clad: pal.clad,
     sleeve: w.sleeve,
     trouser: w.trouser,
