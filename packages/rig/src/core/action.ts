@@ -438,6 +438,11 @@ export const ActionSchema = z
      * clip của nó chạy, kể cả đoạn hoà vào và ra. docs/03-scene.md#giật-trên-hình
      */
     snap: z.boolean().optional(),
+    /**
+     * Khẩu hình theo lời: lúc clip của nó chạy, khẩu hình của nó đè `face.mouth` của mọi track, kể cả track nằm trên
+     * (nét mặt `face-*`). Mắt, mày, má vẫn theo thứ tự track. docs/01-rig.md#đầu-và-nét-mặt
+     */
+    lips: z.boolean().optional(),
     keys: z.array(KeySchema).min(1).optional(),
     /** Pha va chạm, đặt tên; `sceneEvents` đổi ra giây scene. docs/01-rig.md */
     events: z.array(EventSchema).default([]),

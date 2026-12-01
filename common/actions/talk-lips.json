@@ -4,6 +4,7 @@
   "duration": 0.9,
   "end": "wrap",
   "mask": ["face"],
+  "lips": true,
   "keys": [
     {
       "t": 0,

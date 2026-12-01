@@ -402,8 +402,13 @@ Bộ mẫu có sẵn một thang nét mặt chỉ ghi `face`: `face-calm`, `face
 `face-bored`, `face-bitter`, `face-anguish`, `face-fret`, `face-menace`,
 `face-forced-smile`, `face-smirk`, `face-fake-tears`,
 cộng hai hành động có nhịp `face-effort` và `face-tired`. Cảnh xếp chúng thành một
-track cảm xúc riêng, nằm dưới track nhép (`talk-lips`, `talk-angry-lips`) và trên track
-thân; `turn-head-*` chỉ ghi `head` nên quay mặt mà giữ nguyên cảm xúc.
+track cảm xúc riêng trên track thân; `turn-head-*` chỉ ghi `head` nên quay mặt mà giữ nguyên cảm xúc.
+
+**Khẩu hình khai `lips: true` thì thắng mồm ở mọi thứ tự track.** Lúc clip của hành động ấy chạy
+(`talk-lips`, `talk-angry-lips`, khẩu hình `pnpm lipsync` sinh), `sceneAt` lấy `mouth` (và
+`mouthTween`) của nó sau cùng, nên track nét mặt nằm trên không đè mất nhép; mắt, mày, má vẫn
+theo thứ tự track. Clip rỗng sau khẩu hình trả mồm về nét mặt. Hành động không khai `lips` thì
+track trên đè track dưới như mọi kênh khác.
 
 **Góc đầu `null` là không ghi.** `head` của một mốc là `[nghiêng, lắc, gật]`, số nào
 `null` thì hành động không ghi góc ấy: `composePose` và `blendPose` đè `head` theo từng góc

@@ -386,7 +386,7 @@ pnpm lipsync assets/audio/dan-01.mp3 tac-gia-dan-01 --faster 1.2 --mood sad
 `tools/lipsync.mjs` lấy mốc từng chữ bằng `tools/words.py` (faster-whisper, model `small`,
 `--lang` mặc định `vi`, tiếng Nhật `--lang ja`; lưu ở `tmp/words/<băm file>.json`, `--force` đo
 lại, `--words` dùng mốc có sẵn), đo `duration` bằng `ffprobe`, độ to bằng `ffmpeg`, rồi sinh hành
-động chỉ ghi `face` (`mask: ["face"]`, `end: "hold"`), đi qua `ActionSchema` của rig trước khi ghi:
+động chỉ ghi `face` (`mask: ["face"]`, `end: "hold"`, `lips: true`), đi qua `ActionSchema` của rig trước khi ghi:
 
 - một khẩu hình mỗi mora (chữ có kana) hay mỗi tiếng (chữ Latin), đặt đúng mốc đầu mora; âm chọn
   vai răng cắn / há vừa / tròn, mora to nhất mỗi 1,5 s của đoạn là há to, nghỉ 0,07–0,2 s là răng
@@ -396,7 +396,8 @@ lại, `--words` dùng mốc có sẵn), đo `duration` bằng `ffprobe`, độ 
 - `--step` là độ dài một mora ước cho kanji và nhịp chẻ tiếng Latin dài (mặc định 0,13 s),
   `--faster 1.2` chọn `step` cho số lần mấp máy gấp 1,2 lần bản mặc định.
 
-Hành động chỉ ghi `mouth`, nên mắt và mày vẫn của lớp cảm xúc bên dưới. Trong cảnh, đặt
+Hành động chỉ ghi `mouth`, nên mắt và mày vẫn của lớp cảm xúc. Nhờ `lips: true` mồm của nó thắng
+track nét mặt dù nằm trên hay dưới ([01](01-rig.md#đầu-và-nét-mặt)). Trong cảnh, đặt
 nó ở mốc cue với `cycle` bằng `duration` và `blend: 0`, rồi một clip trống ở
 `"@mốc+duration"` để trả mặt về lớp dưới — tool in sẵn hai clip ấy. Thay file tiếng thì
 chạy lại. Thư viện Studio 3D ẩn các hành động chỉ nhép miệng này khỏi danh sách, công tắc

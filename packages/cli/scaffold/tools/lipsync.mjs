@@ -317,6 +317,7 @@ const parsed = parseAction({
   duration: Math.round(duration * 1000) / 1000,
   end: "hold",
   mask: ["face"],
+  lips: true,
   keys: generate(step),
 });
 if (!parsed.success) die(parsed.error.message);

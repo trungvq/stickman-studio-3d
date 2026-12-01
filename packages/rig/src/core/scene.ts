@@ -1426,11 +1426,15 @@ export function sceneAt(
   const walk = walkerOf(rt, m, height, dims.hipHalf);
   const clock = walk && clockOf(walk);
   const faces: Partial<FaceState>[] = [];
+  const lips: Partial<FaceState>[] = [];
   const equips: EquipStep[][] = [];
   for (const tr of m.tracks) {
     const i = activeClip(tr, time);
     if (i < 0) continue;
-    faces.push(faceUpTo(tr, i, time, clock));
+    const f = faceUpTo(tr, i, time, clock);
+    faces.push(f);
+    if (tr.clips[i].action?.lips && f.mouth !== undefined)
+      lips.push({ mouth: f.mouth, ...(f.mouthTween && { mouthTween: f.mouthTween }) });
     equips.push(equipUpTo(tr, i, time, clock));
   }
   const acted = worldPoseAt(m, time, walk, height, dims.hipHalf);
@@ -1453,7 +1457,7 @@ export function sceneAt(
   return {
     pose,
     equip: composeEquip(m.equip, ...equips),
-    ...composeFace(...faces),
+    ...composeFace(...faces, ...lips),
     x,
     groundY,
     scale: scaleAt(world.lens, world.hip) * world.s,
