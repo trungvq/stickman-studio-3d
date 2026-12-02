@@ -100,6 +100,59 @@ export function isMouthOnly(a: ActionData): boolean {
   return mouth;
 }
 
+/** Khoá của nhóm khẩu hình trong `LibraryView.show` và URL */
+export const MOUTH_KEY = "khẩu hình";
+
+/** Một nhóm hành động Thư viện ẩn mặc định, bật lại bằng công tắc "Hiện <key>" */
+export interface HideGroup {
+  key: string;
+  /** Dòng chú thích của công tắc */
+  title: string;
+  names: Set<string>;
+}
+
+/**
+ * Nhóm ẩn: khẩu hình (`mouth(name)`, theo nội dung) trước, rồi từng luật của repo (`stickman.library.hide`, regex trên
+ * tên, chỉ áp lên tên `repo(name)` — bản của repo) theo thứ tự khai; mỗi tên vào nhóm đầu tiên nó khớp. Nhóm rỗng thì
+ * bỏ, luật trùng khoá khẩu hình gộp vào nó
+ */
+export function hideGroups(
+  names: readonly string[],
+  mouth: (name: string) => boolean,
+  rules: readonly { key: string; match: string }[],
+  repo: (name: string) => boolean = () => true,
+): HideGroup[] {
+  const groups: HideGroup[] = [
+    {
+      key: MOUTH_KEY,
+      title: "Hành động chỉ nhép miệng (pnpm lipsync), ẩn mặc định",
+      names: new Set(),
+    },
+  ];
+  const res: { g: HideGroup; re: RegExp }[] = [];
+  for (const r of rules) {
+    let g = groups.find((x) => x.key === r.key);
+    if (!g) {
+      g = {
+        key: r.key,
+        title: `Khớp /${r.match}/ (stickman.library.hide), ẩn mặc định`,
+        names: new Set(),
+      };
+      groups.push(g);
+    }
+    res.push({ g, re: new RegExp(r.match) });
+  }
+  for (const n of names) {
+    if (mouth(n)) groups[0].names.add(n);
+    else if (repo(n)) res.find((r) => r.re.test(n))?.g.names.add(n);
+  }
+  return groups.filter((g) => g.names.size);
+}
+
+/** Tên đang ẩn: mọi tên của các nhóm chưa bật trong `show` */
+export const hiddenOf = (hides: readonly HideGroup[], show: readonly string[]) =>
+  new Set(hides.filter((g) => !show.includes(g.key)).flatMap((g) => [...g.names]));
+
 /** Nhóm bỏ các tên trong `hide` (trừ `keep`), nhóm rỗng thì bỏ */
 export function hideNames(
   groups: readonly ActionGroup[],
@@ -180,16 +233,16 @@ export interface LibraryView {
   angle: PreviewAngle;
   speed: number;
   loop: boolean;
-  /** Hiện hành động chỉ nhép miệng (`isMouthOnly`) trong danh sách */
-  mouth: boolean;
+  /** Khoá các nhóm ẩn đang bật lại (`HideGroup.key`; `MOUTH_KEY` là khẩu hình) */
+  show: string[];
 }
 
-const LIB_KEYS = ["library", "action", "who", "angle", "speed", "loop", "mouth"];
+const LIB_KEYS = ["library", "action", "who", "angle", "speed", "loop", "show", "mouth"];
 
 /** Có `library=1`: trang mở chế độ Thư viện */
 export const isLibrary = (p: URLSearchParams) => p.get("library") === "1";
 
-/** Đọc trạng thái Thư viện; khoá sai thì lấy mặc định (`near`, 1×, lặp, ẩn khẩu hình) */
+/** Đọc trạng thái Thư viện; khoá sai thì lấy mặc định (`near`, 1×, lặp, ẩn mọi nhóm ẩn) */
 export function readLibrary(p: URLSearchParams): LibraryView {
   const angle = p.get("angle") as PreviewAngle;
   const speed = Number(p.get("speed"));
@@ -201,7 +254,13 @@ export function readLibrary(p: URLSearchParams): LibraryView {
     angle: PREVIEW_ANGLES.includes(angle) ? angle : "near",
     speed: (SPEEDS as readonly number[]).includes(speed) ? speed : 1,
     loop: p.get("loop") !== "0",
-    mouth: p.get("mouth") === "1",
+    // `mouth=1` là khoá cũ của công tắc khẩu hình
+    show: [
+      ...new Set([
+        ...(p.get("show") ?? "").split(",").filter(Boolean),
+        ...(p.get("mouth") === "1" ? [MOUTH_KEY] : []),
+      ]),
+    ],
   };
 }
 
@@ -214,6 +273,6 @@ export function writeLibrary(p: URLSearchParams, v: LibraryView): URLSearchParam
   p.set("angle", v.angle);
   if (v.speed !== 1) p.set("speed", String(v.speed));
   if (!v.loop) p.set("loop", "0");
-  if (v.mouth) p.set("mouth", "1");
+  if (v.show.length) p.set("show", v.show.join(","));
   return p;
 }

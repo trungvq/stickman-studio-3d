@@ -1196,8 +1196,41 @@ export const worldData = (dir = ".", { held } = {}) => {
 };
 
 /**
+ * `stickman.library.hide` của `package.json`: `{ "<nhãn>": "<regex trên tên hành động>" }` — nhóm hành động Thư viện
+ * Studio 3D ẩn mặc định (bộ máy sinh, hành động riêng một cảnh). Nhãn hay regex hỏng thì bỏ mục ấy, ghi vào `error`.
+ * apps/studio3d/README.md#thư-viện
+ */
+export function libraryHide(dir = ".") {
+  const src = readPkg(resolve(dir))?.stickman?.library?.hide;
+  if (src === undefined) return { rules: [], error: null };
+  if (!src || typeof src !== "object" || Array.isArray(src))
+    return {
+      rules: [],
+      error: `package.json: stickman.library.hide phải là object { nhãn: regex }, đang là ${JSON.stringify(src)}`,
+    };
+  const rules = [];
+  const bad = [];
+  for (const [key, match] of Object.entries(src)) {
+    if (!key.trim() || typeof match !== "string") {
+      bad.push(`"${key}" phải có nhãn và regex là chuỗi`);
+      continue;
+    }
+    try {
+      new RegExp(match);
+      rules.push({ key: key.trim(), match });
+    } catch (e) {
+      bad.push(`"${key}" không phải regex — ${e.message}`);
+    }
+  }
+  return {
+    rules,
+    error: bad.length ? `package.json: stickman.library.hide: ${bad.join("; ")}` : null,
+  };
+}
+
+/**
  * Thư viện của Studio 3D: hành động và nhân vật của `data` (`worldData`), khoá như ở đó, mỗi mục ghi lớp của bản thắng
- * (`repo` đè `common`). Hành động kèm JSON thô (`raw`) để trang parse bằng rig của nó
+ * (`repo` đè `common`). Hành động kèm JSON thô (`raw`) để trang parse bằng rig của nó; `hide` là `libraryHide`
  */
 export function libraryOf(dir = ".", data = worldData(dir)) {
   const root = resolve(dir);
@@ -1217,6 +1250,7 @@ export function libraryOf(dir = ".", data = worldData(dir)) {
     characters: Object.keys(data.characters)
       .sort()
       .map((name) => ({ name, layer: layer("characters", name) })),
+    hide: libraryHide(root),
   };
 }
 

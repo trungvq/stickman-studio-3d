@@ -72,7 +72,7 @@ describe("URL ↔ tham số", () => {
       who: "b",
       speed: 0.25,
       loop: false,
-      mouth: true,
+      show: ["khẩu hình"],
     });
     const taken = new Set([...view.keys(), ...lib.keys()]);
     for (const k of genKeys(GEN_PAGES).filter((k) => k !== "gen"))

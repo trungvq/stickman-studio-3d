@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import * as rig from "@stickman3d/rig/core";
-import { COMMON } from "./lib.mjs";
+import { COMMON, libraryHide } from "./lib.mjs";
 import {
   heldWithAuthored,
   isTailnetOrLocal,
@@ -78,6 +78,43 @@ function fixture() {
   git(dir, "commit", "-qm", "init");
   return dir;
 }
+
+describe("libraryHide", () => {
+  const repo = (stickman) => {
+    const d = mkdtempSync(join(tmpdir(), "lib-hide-"));
+    writeFileSync(join(d, "package.json"), JSON.stringify({ name: "thu", stickman }));
+    return d;
+  };
+  const dirs = [];
+  after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
+  const of = (stickman) => {
+    const d = repo(stickman);
+    dirs.push(d);
+    return libraryHide(d);
+  };
+
+  it("không khai thì không luật, không lỗi", () => {
+    assert.deepEqual(of({}), { rules: [], error: null });
+  });
+
+  it("giữ thứ tự khai; regex hỏng, nhãn rỗng hay giá trị không phải chuỗi thì bỏ mục ấy và báo", () => {
+    const r = of({
+      library: { hide: { "dáng thoại": "^thoai-", hong: "(", " ": "^x", so: 3, ngồi: "^sit-" } },
+    });
+    assert.deepEqual(r.rules, [
+      { key: "dáng thoại", match: "^thoai-" },
+      { key: "ngồi", match: "^sit-" },
+    ]);
+    assert.match(r.error, /"hong" không phải regex/);
+    assert.match(r.error, /"so" phải có nhãn/);
+  });
+
+  it("không phải object thì báo, không luật", () => {
+    const r = of({ library: { hide: ["^thoai-"] } });
+    assert.deepEqual(r.rules, []);
+    assert.match(r.error, /phải là object/);
+  });
+});
 
 describe("writeWithBak", () => {
   it("đổi tên file tạm hỏng: ném lỗi, không để lại `.tmp`", () => {

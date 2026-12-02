@@ -36,7 +36,7 @@ Cả hai dùng chung cấu hình `studio3dConfig` (`packages/cli/studio3d.mjs`);
   của repo này. `three`, `react`, `zod` lấy bản của repo video (thiếu thì bản của app): trang và file của repo video chung
   một bản mỗi gói. `remotion` nhận bản rỗng (`src/hollow.ts`). Bản dựng của hai gói chỉ cho phía Node (`worldData`).
 - **Thư viện.** `GET /api/library` trả `{ root, actions, actionsHash, characters, data, heldRaw, heldHash, handsRaw, handsHash,
-  heldOpts, heldOut }`: `actions` là `{ name, layer, raw }`, `actionsHash` hash của file thắng theo tên, `characters` là `{ name, layer }`, xếp theo tên, khoá như `data` (hành
+heldOpts, heldOut }`: `actions` là `{ name, layer, raw }`, `actionsHash` hash của file thắng theo tên, `characters` là `{ name, layer }`, xếp theo tên, khoá như `data` (hành
   động không đuôi, nhân vật có `.json`); `layer` là `common` hay `repo`, trùng tên thì bản của repo đè; `raw` là JSON thô của
   bản thắng để trang parse bằng rig của nó. File không qua schema của rig bản dựng thì không có mặt. Phần còn lại như
   `GET /api/scene`. Gốc thiếu `package.json` hay `actions/`, `characters/` vẫn chạy.
@@ -74,34 +74,34 @@ Cả hai dùng chung cấu hình `studio3dConfig` (`packages/cli/studio3d.mjs`);
 
 ## Phím
 
-| Phím | Việc |
-|---|---|
-| Space | Phát / dừng |
-| ← → | Lùi / tới một khung (1/30 s); giữ Shift: 10 khung |
-| C | Đổi camera cảnh ↔ camera tự do |
-| R | Nạp lại cảnh từ đĩa, giữ giây đang xem (có thay đổi chưa lưu thì hỏi trước); chỉ đổi mốc tay, mốc món thì làm mới tại chỗ, không dựng lại lưới (`world.refresh`) |
-| Shift+R | Dựng lại cả cảnh, giữ bản đang sửa: đồ riêng của repo đọc `world.hands` lúc dựng |
-| Ctrl+Z · Ctrl+Shift+Z, Ctrl+Y | Hoàn tác · làm lại (lịch sử chung của cảnh) |
-| Ctrl+S | Lưu mốc tay, mốc món, track vào `scenes/` |
-| Del, Backspace | Xoá mốc đang mở thẻ (Dáng tay) |
-| T · Y | Tay nắm của bàn tay đang chọn: dời · xoay (Dáng tay) |
-| H | Bật / tắt **Chỉ người này** (panel Bàn tay) |
-| W S · A D · Q E | Camera tự do: tiến / lùi, sang trái / phải, xuống / lên (theo hướng camera); giữ Shift: nhanh gấp 3 |
-| Esc | Đóng thẻ clip, thẻ lần cầm, thẻ mốc; không có thẻ thì bỏ chọn bàn tay |
+| Phím                          | Việc                                                                                                                                                             |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Space                         | Phát / dừng                                                                                                                                                      |
+| ← →                           | Lùi / tới một khung (1/30 s); giữ Shift: 10 khung                                                                                                                |
+| C                             | Đổi camera cảnh ↔ camera tự do                                                                                                                                   |
+| R                             | Nạp lại cảnh từ đĩa, giữ giây đang xem (có thay đổi chưa lưu thì hỏi trước); chỉ đổi mốc tay, mốc món thì làm mới tại chỗ, không dựng lại lưới (`world.refresh`) |
+| Shift+R                       | Dựng lại cả cảnh, giữ bản đang sửa: đồ riêng của repo đọc `world.hands` lúc dựng                                                                                 |
+| Ctrl+Z · Ctrl+Shift+Z, Ctrl+Y | Hoàn tác · làm lại (lịch sử chung của cảnh)                                                                                                                      |
+| Ctrl+S                        | Lưu mốc tay, mốc món, track vào `scenes/`                                                                                                                        |
+| Del, Backspace                | Xoá mốc đang mở thẻ (Dáng tay)                                                                                                                                   |
+| T · Y                         | Tay nắm của bàn tay đang chọn: dời · xoay (Dáng tay)                                                                                                             |
+| H                             | Bật / tắt **Chỉ người này** (panel Bàn tay)                                                                                                                      |
+| W S · A D · Q E               | Camera tự do: tiến / lùi, sang trái / phải, xuống / lên (theo hướng camera); giữ Shift: nhanh gấp 3                                                              |
+| Esc                           | Đóng thẻ clip, thẻ lần cầm, thẻ mốc; không có thẻ thì bỏ chọn bàn tay                                                                                            |
 
 Khung soạn kiểu cầm có phím, chuột riêng ([bên dưới](#soạn-kiểu-cầm)).
 
 Camera tự do bắt đầu ở chỗ camera cảnh đang đứng.
 
-| Chuột / touchpad | Việc |
-|---|---|
-| Kéo chuột trái | Xoay quanh tâm xoay |
-| Kéo chuột phải, chuột giữa, Shift + chuột trái | Dời (pan) |
-| Lăn bánh xe chuột | Tiến lùi theo con trỏ |
-| Hai ngón kéo trên touchpad | Dời |
-| Ctrl + lăn, chụm / mở hai ngón | Tiến lùi |
-| Nhấp đúp | Đặt tâm xoay vào chỗ nhấp |
-| Nhấp (không kéo) lên bàn tay hay món đang cầm | Chọn bàn tay ấy, camera tự do bay tới cận tay |
+| Chuột / touchpad                               | Việc                                          |
+| ---------------------------------------------- | --------------------------------------------- |
+| Kéo chuột trái                                 | Xoay quanh tâm xoay                           |
+| Kéo chuột phải, chuột giữa, Shift + chuột trái | Dời (pan)                                     |
+| Lăn bánh xe chuột                              | Tiến lùi theo con trỏ                         |
+| Hai ngón kéo trên touchpad                     | Dời                                           |
+| Ctrl + lăn, chụm / mở hai ngón                 | Tiến lùi                                      |
+| Nhấp đúp                                       | Đặt tâm xoay vào chỗ nhấp                     |
+| Nhấp (không kéo) lên bàn tay hay món đang cầm  | Chọn bàn tay ấy, camera tự do bay tới cận tay |
 
 Ô **Lăn** trên thanh trên: `tự nhận` (lần lăn có `deltaX`, số lẻ hay nhỏ là touchpad → dời; bánh xe chuột → tiến lùi), `tiến
 lùi`, `dời`; nhớ trong `localStorage`. URL giữ view đang xem ([Chép view](#chép-view)).
@@ -126,14 +126,14 @@ hộp, nút **Chép** trong hộp chép nó.
 
 URL luôn giữ view đang xem, mở link là về đúng view ấy:
 
-| Tham số | Nghĩa |
-|---|---|
-| `scene`, `t` | Cảnh, giây |
-| `cam` | `scene` hay `free` |
+| Tham số            | Nghĩa                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------- |
+| `scene`, `t`       | Cảnh, giây                                                                                              |
+| `cam`              | `scene` hay `free`                                                                                      |
 | `pos`, `at`, `fov` | Camera tự do: chỗ đứng, tâm xoay (hệ three, `x,y,z`), fov dọc (độ); thiếu thì bắt đầu ở chỗ camera cảnh |
-| `hand` | Bàn tay đang chọn, `<người>:right` / `<người>:left` |
-| `solo=1` | Chỉ người này |
-| `ed=hands` | Chế độ Dáng tay |
+| `hand`             | Bàn tay đang chọn, `<người>:right` / `<người>:left`                                                     |
+| `solo=1`           | Chỉ người này                                                                                           |
+| `ed=hands`         | Chế độ Dáng tay                                                                                         |
 
 ## Cảnh
 
@@ -159,13 +159,24 @@ hai lớp, hành động parse bằng rig của trang.
 - **Gập nhóm**: nhóm nhiều bản chỉ hiện dòng gốc `▸ gốc · n`; bấm dòng gốc để mở / gập. Nhóm chứa hành động đang chọn tự
   mở (dòng gốc tô màu), ô tìm có chữ thì mọi nhóm có bản khớp mở. Bấm tay thắng hai luật ấy và giữ trong phiên (không vào
   URL), trừ: gõ tìm mở lại các nhóm đã bấm gập, chọn một hành động mở lại nhóm của nó.
-- **Ẩn khẩu hình**: hành động chỉ nhép miệng ẩn mặc định — theo nội dung, không theo tên: có mốc, chỉ ghi kênh `face`
-  (`mask` khai đúng `["face"]` hay không khai), mọi mốc có `pose` rỗng, không `reach`, `hand`, `layer`, `equip`, nét mặt
-  chỉ đổi `mouth` (`isMouthOnly`, `src/libraryList.ts`). Đó là các file `lip-*` của `pnpm lipsync` (docs/07) và vòng
-  nhép miệng như `talk-lips`. Công tắc **Hiện khẩu hình (n)** dưới ô tìm bật lại, `n` là số bị ẩn khớp ô tìm; đang tìm mà
-  có khẩu hình khớp bị ẩn thì cuối danh sách có thêm dòng `n khẩu hình khớp bị ẩn — hiện`. Hành động đang mở (từ URL) vẫn
-  hiện trong danh sách dù thuộc loại ẩn. Biến thể (V, nút ở panel phải) chỉ tính các bản đang hiện; hành động đang mở là khẩu hình thì tính
-  cả nhóm của nó.
+- **Nhóm ẩn**: hai loại hành động ẩn mặc định, mỗi nhóm một công tắc **Hiện <nhóm> (n)** dưới ô tìm (`n` là số bị ẩn
+  khớp ô tìm); đang tìm mà nhóm ẩn có tên khớp thì cuối danh sách có thêm dòng `n <nhóm> khớp bị ẩn — hiện`.
+  - **Khẩu hình**, theo nội dung, không theo tên: có mốc, chỉ ghi kênh `face` (`mask` khai đúng `["face"]` hay không
+    khai), mọi mốc có `pose` rỗng, không `reach`, `hand`, `layer`, `equip`, nét mặt chỉ đổi `mouth` (`isMouthOnly`,
+    `src/libraryList.ts`). Đó là các file `lip-*` của `pnpm lipsync` (docs/07) và vòng nhép miệng như `talk-lips`.
+  - **Nhóm của repo**: `stickman.library.hide` trong `package.json` của repo video, `{ "<nhãn>": "<regex trên tên>" }` —
+    bộ máy sinh, hành động riêng một cảnh không cần thấy khi duyệt thư viện:
+
+    ```json
+    "stickman": { "library": { "hide": { "dáng thoại": "^thoai-", "ngồi theo cảnh": "^sit-" } } }
+    ```
+
+    Luật chỉ áp lên file của repo (`sit-3d` của lớp chung không bị `^sit-` ẩn, trừ khi repo đè nó). Mỗi tên vào nhóm
+    đầu tiên nó khớp: khẩu hình trước, rồi các luật theo thứ tự khai; nhãn trùng `khẩu hình` gộp vào nhóm ấy. Regex hỏng thì bỏ luật ấy và báo ở thanh trạng thái khi nạp. Đổi `package.json` thì R nạp lại.
+
+  Hành động đang mở (từ URL) vẫn hiện trong danh sách dù thuộc nhóm ẩn. Biến thể (V, nút ở panel phải) chỉ tính các bản
+  đang hiện; hành động đang mở thuộc nhóm ẩn thì tính cả nhóm của nó.
+
 - **Panel phải**: người diễn (bốn người mẫu `sample-man`, `sample-woman`, `sample-heavy`, `sample-kimono` lên đầu, rồi
   nhân vật của repo, rồi phần còn lại của lớp chung), góc máy, thẻ hành động: lớp chung hay repo, `duration` và `end`, kênh
   (`mask`; không khai thì kênh suy từ mốc), nền và `stage`, món cầm và người kia (`preview.hold`, `preview.partner`), lối
@@ -182,18 +193,18 @@ hai lớp, hành động parse bằng rig của trang.
 - **Phát**: ▶ / Space, thanh tua, tốc độ `0,25×` / `1×`, **Lặp** (tắt thì dừng ở cuối). Cảnh thử: `end: "wrap"` lặp đủ
   ≥ 3 s, `end: "hold"` một lượt rồi giữ 1 s.
 
-| Phím (Thư viện) | Việc |
-|---|---|
-| ↑ ↓ | Dòng trước / sau trong danh sách (theo ô tìm): bản trong nhóm đang mở; nhóm gập là một bước, mở bản đầu của nhóm |
-| V · Shift+V | Biến thể sau / trước cùng gốc |
-| 1 – 5 | Góc máy: Trước, 3/4 phải, 3/4 trái, Nghiêng, Sau |
-| L | Bật / tắt lặp |
-| R | Nạp lại thư viện từ đĩa, giữ giây đang xem |
-| Space, ← →, C | Như chế độ Cảnh |
-| Ctrl+S · Ctrl+Z · Ctrl+Shift+Z | Lưu · hoàn tác · làm lại của thẻ [Soạn](#soạn-hành-động) |
+| Phím (Thư viện)                | Việc                                                                                                             |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| ↑ ↓                            | Dòng trước / sau trong danh sách (theo ô tìm): bản trong nhóm đang mở; nhóm gập là một bước, mở bản đầu của nhóm |
+| V · Shift+V                    | Biến thể sau / trước cùng gốc                                                                                    |
+| 1 – 5                          | Góc máy: Trước, 3/4 phải, 3/4 trái, Nghiêng, Sau                                                                 |
+| L                              | Bật / tắt lặp                                                                                                    |
+| R                              | Nạp lại thư viện từ đĩa, giữ giây đang xem                                                                       |
+| Space, ← →, C                  | Như chế độ Cảnh                                                                                                  |
+| Ctrl+S · Ctrl+Z · Ctrl+Shift+Z | Lưu · hoàn tác · làm lại của thẻ [Soạn](#soạn-hành-động)                                                         |
 
 URL giữ trạng thái, tải lại trang vẫn về đúng chỗ: `?library=1&action=<hành động>&who=<nhân vật, không .json>&angle=<front
-| near | far | side | back>`, thêm `speed=0.25`, `loop=0`, `mouth=1` (hiện khẩu hình) khi khác mặc định, cùng `t`, `cam`, `pos`, `at`, `fov` như
+| near | far | side | back>`, thêm `speed=0.25`, `loop=0`, `show=<nhóm>,…` (nhóm ẩn đang bật, `mouth=1` cũ đọc thành `show=khẩu hình`) khi khác mặc định, cùng `t`, `cam`, `pos`, `at`, `fov` như
 [Chép view](#chép-view). Hành động hay người không có thì về `stand-3d` và người đầu danh sách.
 
 ## Soạn hành động
@@ -263,19 +274,19 @@ Trang soi bộ sinh hành động (`stickman gen <kiểu>`, [docs/13](../../docs
   thì thẻ hiện dòng báo, sân khấu thử vẫn đứng.
 - **Phát**: ▶ / Space, thanh tua, tốc độ, **Lặp** như Thư viện.
 
-| Phím (Bộ sinh) | Việc |
-|---|---|
-| 1 – 5 | Góc máy: Trước, 3/4 phải, 3/4 trái, Nghiêng, Sau |
-| L | Bật / tắt lặp |
-| R | Nạp lại nhân vật, hành động từ đĩa rồi sinh lại |
-| Space, ← →, C | Như chế độ Cảnh |
+| Phím (Bộ sinh) | Việc                                             |
+| -------------- | ------------------------------------------------ |
+| 1 – 5          | Góc máy: Trước, 3/4 phải, 3/4 trái, Nghiêng, Sau |
+| L              | Bật / tắt lặp                                    |
+| R              | Nạp lại nhân vật, hành động từ đĩa rồi sinh lại  |
+| Space, ← →, C  | Như chế độ Cảnh                                  |
 
 Hai trang của bản đầu ([docs/13 mục 9.4](../../docs/13-vai-tro-do.md#94-hai-trang-của-bản-đầu)):
 
-| Trang | Tham số |
-|---|---|
-| `sit` | `legs`, `tuck`, `back`, `hands`; độ cao mặt ngồi (`seat`), chỗ ngồi trên ghế (`depth`, hông tới mép sau); lưng ghế (`backrest`); tay vịn (`armrest`) cùng độ cao, khoảng ra ngoài, đầu trước (`armTop`, `armOut`, `armFront`); có bàn (`desk`) cùng mép gần, mặt bàn cao hơn mặt ngồi (`deskNear`, `deskTop`); để chân (`footrest`) cùng độ cao (`footY`) |
-| `pour` | `style`, `tilt`, `pourDir`; có chén (`cup`); chỗ chén (`cupAt`, hệ thân của người rót, `auto` là `lip` của kiểu); bán kính chén (`cupR`); chai: thân r, thân cao, cổ r, cổ cao (`bodyR`, `bodyH`, `neckR`, `neckH`) |
+| Trang  | Tham số                                                                                                                                                                                                                                                                                                                                                   |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sit`  | `legs`, `tuck`, `back`, `hands`; độ cao mặt ngồi (`seat`), chỗ ngồi trên ghế (`depth`, hông tới mép sau); lưng ghế (`backrest`); tay vịn (`armrest`) cùng độ cao, khoảng ra ngoài, đầu trước (`armTop`, `armOut`, `armFront`); có bàn (`desk`) cùng mép gần, mặt bàn cao hơn mặt ngồi (`deskNear`, `deskTop`); để chân (`footrest`) cùng độ cao (`footY`) |
+| `pour` | `style`, `tilt`, `pourDir`; có chén (`cup`); chỗ chén (`cupAt`, hệ thân của người rót, `auto` là `lip` của kiểu); bán kính chén (`cupR`); chai: thân r, thân cao, cổ r, cổ cao (`bodyR`, `bodyH`, `neckR`, `neckH`)                                                                                                                                       |
 
 URL giữ trạng thái, tải lại trang về đúng chỗ: `?gen=<kiểu>` cộng tham số khác mặc định (`?gen=sit&legs=bent&seat=95&desk=1`;
 bật / tắt là `1` / `0`, điểm là `x,y,z`, `auto` là chữ `auto`), `who`, `angle`, `speed`, `loop` như Thư viện, cùng `t`,
@@ -302,7 +313,7 @@ dòng hay nhấp lên bàn tay / món trên hình (cả camera cảnh) để ch�
 - **Nguồn dáng** (chỉ đọc): cái gì đang điều khiển tay ấy ở giây đang xem, tính bằng `handSources` của rig (cùng phép tính
   với `sceneAt`) — clip và track ghi góc **cánh tay** (không clip nào là `base`; clip soi gương ghi kênh tay kia của
   hành động: `soi gương: kênh armLeft của hành động`), clip và track ghi **bàn tay** kèm mốc bàn tay của hành động (`open 0.75 · palm down · fingers
-  forward`), **mốc tay** `world.hands` đang áp (chỉ số, loại, giây, mốc sau, phần đích `w`, món). Dòng bàn tay tô vàng khi
+forward`), **mốc tay** `world.hands` đang áp (chỉ số, loại, giây, mốc sau, phần đích `w`, món). Dòng bàn tay tô vàng khi
   hành động khai ý định hướng tay (`palm` / `fingers`) mà tay không có mốc `world.hands` đang áp: clip soạn cho tay khác rơi
   vào tay này hay gặp nhất ở đây.
 - **Về tư thế buông** (tay không cầm, không treo món): bỏ bàn tay của hành động ở tay ấy để tay rơi về dáng của track ghi
@@ -354,22 +365,23 @@ Từ bàn tay đang chọn (chỗ cầm nhóm `món@nhóm` của món có `shape
   trên chính da, có che khuất. **hình va chạm**: khung dây `shape` của món. **tay nhỏ / lớn nhất**: bàn tay nhỏ nhất và lớn nhất
   của dàn nhân vật cầm cùng bản soạn, hai bên.
 
-| Chuột / phím trong khung soạn | Việc |
-|---|---|
-| Kéo chuột trái (chỗ trống, món, ngón chưa chọn) | Xoay quanh tâm xoay |
-| Kéo chuột phải, chuột giữa, Shift + chuột trái; hai ngón trên touchpad | Dời |
-| Lăn bánh xe chuột; Ctrl + lăn, chụm / mở hai ngón | Tiến lùi theo con trỏ |
-| Nhấp đúp | Đặt tâm xoay vào chỗ nhấp trên bàn tay / món |
-| Nhấp lên ngón · nhấp chỗ khác · Esc | Chọn ngón · bỏ chọn |
-| Kéo lên / xuống trên ngón **đang chọn** | Gập / duỗi cả ngón (gốc + ngọn); giữ Shift: chỉ đốt ngọn; giữ Ctrl: riêng ngón ấy (`HAND_FIT`) |
-| Alt + lăn | Như kéo trên ngón đang chọn (Shift, Ctrl như trên) |
-| 1 – 6 | Như trong cảnh, Trước, Chéo, Ngang, Lòng tay, Mu tay |
-| T · Y · X · G | Món dời / xoay · đổi trục gizmo · ẩn / hiện gizmo |
-| Ctrl+Z · Ctrl+Shift+Z | Hoàn tác · làm lại |
+| Chuột / phím trong khung soạn                                          | Việc                                                                                           |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Kéo chuột trái (chỗ trống, món, ngón chưa chọn)                        | Xoay quanh tâm xoay                                                                            |
+| Kéo chuột phải, chuột giữa, Shift + chuột trái; hai ngón trên touchpad | Dời                                                                                            |
+| Lăn bánh xe chuột; Ctrl + lăn, chụm / mở hai ngón                      | Tiến lùi theo con trỏ                                                                          |
+| Nhấp đúp                                                               | Đặt tâm xoay vào chỗ nhấp trên bàn tay / món                                                   |
+| Nhấp lên ngón · nhấp chỗ khác · Esc                                    | Chọn ngón · bỏ chọn                                                                            |
+| Kéo lên / xuống trên ngón **đang chọn**                                | Gập / duỗi cả ngón (gốc + ngọn); giữ Shift: chỉ đốt ngọn; giữ Ctrl: riêng ngón ấy (`HAND_FIT`) |
+| Alt + lăn                                                              | Như kéo trên ngón đang chọn (Shift, Ctrl như trên)                                             |
+| 1 – 6                                                                  | Như trong cảnh, Trước, Chéo, Ngang, Lòng tay, Mu tay                                           |
+| T · Y · X · G                                                          | Món dời / xoay · đổi trục gizmo · ẩn / hiện gizmo                                              |
+| Ctrl+Z · Ctrl+Shift+Z                                                  | Hoàn tác · làm lại                                                                             |
 
 Lăn theo ô **Lăn** của thanh trên như camera tự do. Khi khung soạn đang hiện, Space, ← →, C, R, WASD/QE không tới cảnh và
 camera ngầm phía sau; thả một thanh kéo (hay nhấp vào khung) là thanh ấy thôi nhận phím mũi tên. Hộp thoại đang mở (Lưu thành
 kiểu mới, Chép sang món) thì không phím nào của trang tới cảnh.
+
 - **Khung cảnh (áp tạm)** dựng lại cảnh ở giây ấy với bản soạn chưa lưu để xem cổ tay, khuỷu; **Khung soạn** quay lại.
 - Khung soạn mở đúng khoá `authored.<nhóm>.<khoá>` cảnh đang dùng: biến thể gốc hay kiểu cầm có tên (đầu panel ghi `base` và
   `note`). **Lưu** ghi đè đúng khoá ấy (kiểu có tên giữ `base`, `note`); **Xoá bản soạn** bỏ nó; **Thoát** bỏ phần áp tạm
@@ -459,6 +471,7 @@ món tay đang chọn cầm (mọi lần cầm của tay ấy), rồi mỗi trac
 
   Hình chỉ giữ ở đúng giây của mốc: quanh mốc, đường tay đổi theo mốc mới — mốc sau không phải `auto` thì đoạn từ mốc mới
   tới nó bắt đầu từ vận tốc `0` (bàn tay dừng ở mốc mới).
+
 - **Hàng track** (`track <tên>`, theo thứ tự `cast[].tracks`): mỗi clip một dải mang tên hành động, từ `start` tới clip sau
   (hay hết cảnh), sọc là `blend` (τ rig đã suy). Dải sáng là clip chạm tay đang chọn ở giây đang xem — ghi góc cánh tay
   hay bàn tay của tay ấy theo `mask` của clip và hành động, `mirror` của clip (`clipSides` của rig) —, mờ là

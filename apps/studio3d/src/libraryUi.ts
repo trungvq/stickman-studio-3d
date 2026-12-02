@@ -4,11 +4,13 @@ import {
   filterGroups,
   flatNames,
   groupOpen,
+  hiddenOf,
   hideNames,
   libraryRows,
   siblingsOf,
   stepNames,
   type ActionGroup,
+  type HideGroup,
 } from "./libraryList";
 import type { PreviewAngle } from "@stickman3d/rig/core";
 
@@ -46,9 +48,9 @@ export interface LibraryCard {
 
 export interface LibraryHost {
   pick(action: string): void;
-  /** Hiện hành động chỉ nhép miệng không; `mouth(on)` đổi */
-  mouthOn(): boolean;
-  mouth(on: boolean): void;
+  /** Khoá các nhóm ẩn đang bật lại; `show(key, on)` đổi */
+  shownKeys(): readonly string[];
+  show(key: string, on: boolean): void;
   who(file: string): void;
   angle(a: PreviewAngle): void;
 }
@@ -72,18 +74,11 @@ export class LibraryPanel {
   private groups: ActionGroup[] = [];
   private cur = "";
   private layers: Record<string, "common" | "repo"> = {};
-  /** Hành động chỉ nhép miệng, ẩn khi `host.mouthOn()` tắt */
-  private hidden = new Set<string>();
+  /** Nhóm ẩn mặc định (khẩu hình, luật `stickman.library.hide`), bật lại bằng công tắc */
+  private hides: HideGroup[] = [];
   /** Nhóm đã bấm mở / gập trong phiên */
   private fold = new Map<string, boolean>();
-  private mouthBox = Object.assign(document.createElement("input"), { type: "checkbox" });
-  private mouthText = el("span");
-  private mouthRow = el(
-    "label",
-    { className: "lmouth", title: "Hành động chỉ nhép miệng (pnpm lipsync), ẩn mặc định" },
-    this.mouthBox,
-    this.mouthText,
-  );
+  private hideBox = el("div", { className: "lhides" });
 
   constructor(
     private list: HTMLElement,
@@ -92,8 +87,7 @@ export class LibraryPanel {
     private card: HTMLElement,
     private host: LibraryHost,
   ) {
-    list.before(this.mouthRow);
-    this.mouthBox.onchange = () => host.mouth(this.mouthBox.checked);
+    list.before(this.hideBox);
     filter.addEventListener("input", () => {
       // gõ tìm thì nhóm có bản khớp mở lại, kể cả nhóm đã bấm gập
       for (const [r, open] of this.fold) if (!open) this.fold.delete(r);
@@ -111,20 +105,21 @@ export class LibraryPanel {
     });
   }
 
-  set(
-    groups: ActionGroup[],
-    layers: Record<string, "common" | "repo">,
-    hidden: ReadonlySet<string>,
-  ) {
+  set(groups: ActionGroup[], layers: Record<string, "common" | "repo">, hides: HideGroup[]) {
     this.groups = groups;
     this.layers = layers;
-    this.hidden = new Set(hidden);
+    this.hides = hides;
     this.render();
   }
 
-  /** Nhóm sau khi ẩn khẩu hình (hành động đang mở vẫn giữ) */
+  /** Tên đang ẩn: các nhóm ẩn chưa bật lại */
+  private hidden() {
+    return hiddenOf(this.hides, this.host.shownKeys());
+  }
+
+  /** Nhóm sau khi ẩn (hành động đang mở vẫn giữ) */
   private visible(): ActionGroup[] {
-    return this.host.mouthOn() ? this.groups : hideNames(this.groups, this.hidden, this.cur);
+    return hideNames(this.groups, this.hidden(), this.cur);
   }
 
   private rows(q: string) {
@@ -140,9 +135,9 @@ export class LibraryPanel {
     return stepNames(this.rows(this.filter.value.trim()), this.cur);
   }
 
-  /** Biến thể cùng gốc với `name` trong danh sách (khẩu hình ẩn thì không tính, trừ khi `name` là khẩu hình) */
+  /** Biến thể cùng gốc với `name` trong danh sách (tên ẩn thì không tính, trừ khi chính `name` đang ẩn) */
   siblings(name: string): string[] {
-    return siblingsOf(this.hidden.has(name) ? this.groups : this.visible(), name);
+    return siblingsOf(this.hidden().has(name) ? this.groups : this.visible(), name);
   }
 
   mark(action: string) {
@@ -164,7 +159,7 @@ export class LibraryPanel {
 
   private render() {
     const q = this.filter.value.trim();
-    const mouthOn = this.host.mouthOn();
+    const on = this.host.shownKeys();
     const vis = this.visible();
     const shown = filterGroups(vis, q);
     const all = flatNames(vis).length;
@@ -208,26 +203,43 @@ export class LibraryPanel {
       if (open) box.append(...g.names.map(action));
       return box;
     });
-    // khẩu hình bị ẩn khớp ô tìm: công tắc ghi số, đang tìm thì thêm một dòng cuối danh sách
-    const hid = this.hidden.size
-      ? flatNames(filterGroups(this.groups, q)).filter(
-          (x) => this.hidden.has(x) && (mouthOn || x !== this.cur),
-        ).length
-      : 0;
-    this.mouthRow.hidden = !this.hidden.size;
-    this.mouthBox.checked = mouthOn;
-    this.mouthText.textContent = `Hiện khẩu hình (${hid})`;
+    // mỗi nhóm ẩn một công tắc ghi số tên khớp ô tìm (nhóm đang ẩn thì không tính hành động đang mở); đang tìm thì nhóm
+    // ẩn có tên khớp thêm một dòng cuối danh sách
+    const matched = new Set(flatNames(filterGroups(this.groups, q)));
+    const hides = this.hides.map((g) => {
+      const shown = on.includes(g.key);
+      const n = [...g.names].filter((x) => matched.has(x) && (shown || x !== this.cur)).length;
+      return { g, shown, n };
+    });
+    this.hideBox.hidden = !hides.length;
+    this.hideBox.replaceChildren(
+      ...hides.map(({ g, shown, n }) => {
+        const box = Object.assign(document.createElement("input"), {
+          type: "checkbox",
+          checked: shown,
+          onchange: () => this.host.show(g.key, box.checked),
+        });
+        return el(
+          "label",
+          { className: "lhide", title: g.title },
+          box,
+          el("span", {}, `Hiện ${g.key} (${n})`),
+        );
+      }),
+    );
     this.list.replaceChildren(
       ...boxes,
-      ...(q && !mouthOn && hid
-        ? [
-            el(
-              "button",
-              { className: "lmore", onclick: () => this.host.mouth(true) },
-              `${hid} khẩu hình khớp bị ẩn — `,
-              el("u", {}, "hiện"),
-            ),
-          ]
+      ...(q
+        ? hides
+            .filter((h) => !h.shown && h.n)
+            .map(({ g, n }) =>
+              el(
+                "button",
+                { className: "lmore", onclick: () => this.host.show(g.key, true) },
+                `${n} ${g.key} khớp bị ẩn — `,
+                el("u", {}, "hiện"),
+              ),
+            )
         : []),
     );
   }

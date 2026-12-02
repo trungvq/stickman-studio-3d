@@ -117,6 +117,7 @@ import {
 import {
   SPEEDS,
   groupActions,
+  hideGroups,
   isLibrary,
   isMouthOnly,
   orderCharacters,
@@ -124,6 +125,7 @@ import {
   stepIn,
   writeLibrary,
   type ActionGroup,
+  type HideGroup,
   type LibraryEntry,
 } from "./libraryList";
 import { LibraryPanel } from "./libraryUi";
@@ -361,7 +363,7 @@ function remember() {
 
 /** URL của trang soi: người, góc máy, tốc độ, lặp như Thư viện (không hành động, không cờ `library`), rồi tham số */
 function genUrl(p: URLSearchParams) {
-  writeLibrary(p, { ...lv, action: undefined, mouth: false });
+  writeLibrary(p, { ...lv, action: undefined, show: [] });
   p.delete("library");
   return writeGen(p, gv, GEN_PAGES);
 }
@@ -3024,6 +3026,8 @@ interface LibraryJson extends Scene3Json {
   actions: (LibraryEntry & { raw: unknown })[];
   actionsHash?: Record<string, string>;
   characters: LibraryEntry[];
+  /** `stickman.library.hide` của repo đã kiểm (`libraryHide` của cli) */
+  hide?: { rules: { key: string; match: string }[]; error: string | null };
 }
 
 let lib: {
@@ -3031,8 +3035,8 @@ let lib: {
   actions: Record<string, ActionData>;
   layers: Record<string, LibraryEntry["layer"]>;
   groups: ActionGroup[];
-  /** Hành động chỉ nhép miệng (`isMouthOnly`): danh sách ẩn khi `lv.mouth` tắt */
-  mouth: Set<string>;
+  /** Nhóm ẩn mặc định (`hideGroups`): khẩu hình và luật `stickman.library.hide`, bật lại theo `lv.show` */
+  hides: HideGroup[];
   chars: LibraryEntry[];
   held: Omit<HeldOptions, "frame">;
   warn: string[];
@@ -3055,9 +3059,9 @@ const libPanel = new LibraryPanel(ui.libList, ui.libFilter, ui.libCount, ui.libC
     else void loadPreview(true);
   },
   angle: setAngle,
-  mouthOn: () => lv.mouth,
-  mouth: (on) => {
-    lv.mouth = on;
+  shownKeys: () => lv.show,
+  show: (key, on) => {
+    lv.show = on ? [...new Set([...lv.show, key])] : lv.show.filter((k) => k !== key);
     syncLibrary();
   },
 });
@@ -3067,6 +3071,7 @@ async function fetchLibrary() {
   const j: LibraryJson = await (await fetch("/api/library")).json();
   if (j.error) throw new Error(j.error);
   const warn: string[] = [];
+  if (j.hide?.error) warn.push(j.hide.error);
   const actions: Record<string, ActionData> = {};
   const layers: Record<string, LibraryEntry["layer"]> = {};
   const raws: Record<string, unknown> = {};
@@ -3083,7 +3088,12 @@ async function fetchLibrary() {
     actions,
     layers,
     groups: groupActions(people),
-    mouth: new Set(people.filter((n) => isMouthOnly(actions[n]))),
+    hides: hideGroups(
+      people,
+      (n) => isMouthOnly(actions[n]),
+      j.hide?.rules ?? [],
+      (n) => layers[n] === "repo",
+    ),
     chars: orderCharacters(j.characters.filter((c) => j.data.characters[c.name])),
     held: (j.heldOpts && !j.heldOpts.off && !j.heldOpts.error ? j.heldOpts : {}) as Omit<
       HeldOptions,
@@ -3094,7 +3104,7 @@ async function fetchLibrary() {
     hashes: j.actionsHash ?? {},
   };
   repoRoot = j.root;
-  libPanel.set(lib.groups, layers, lib.mouth);
+  libPanel.set(lib.groups, layers, lib.hides);
   // hành động, người trong URL không còn thì về `stand-3d` và người đầu danh sách; khẩu hình đang ẩn vẫn mở được
   const names = lib.groups.flatMap((g) => g.names);
   if (!lv.action || !names.includes(lv.action))
@@ -3754,7 +3764,7 @@ async function actSave() {
     if (a.layer === "common") {
       a.layer = "repo";
       lib.layers[a.name] = "repo";
-      libPanel.set(lib.groups, lib.layers, lib.mouth);
+      libPanel.set(lib.groups, lib.layers, lib.hides);
     }
     say(`đã lưu ${j.file}`);
   } catch (e) {

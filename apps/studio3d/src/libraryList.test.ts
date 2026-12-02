@@ -6,8 +6,11 @@ import {
   filterGroups,
   flatNames,
   groupActions,
+  hiddenOf,
+  hideGroups,
   hideNames,
   isMouthOnly,
+  MOUTH_KEY,
   libraryRows,
   orderCharacters,
   readLibrary,
@@ -122,6 +125,40 @@ describe("hành động chỉ nhép miệng", () => {
     expect(flatNames(hideNames(g, hide))).toEqual(["nod-3d"]);
     expect(flatNames(hideNames(g, hide, "lip-a-02"))).toEqual(["lip-a-02", "nod-3d"]);
   });
+
+  it("nhóm ẩn: khẩu hình trước, rồi luật repo theo thứ tự, mỗi tên một nhóm", () => {
+    const names = ["lip-a-01", "thoai-lip-1-3d", "thoai-nghiem-1-3d", "sit-s01-a-3d", "nod-3d"];
+    const hides = hideGroups(names, (n) => n.startsWith("lip-") || n === "thoai-lip-1-3d", [
+      { key: "dáng thoại", match: "^thoai-" },
+      { key: "ngồi theo cảnh", match: "^sit-" },
+      { key: "rỗng", match: "^khong-co-" },
+    ]);
+    expect(hides.map((g) => [g.key, [...g.names]])).toEqual([
+      [MOUTH_KEY, ["lip-a-01", "thoai-lip-1-3d"]],
+      ["dáng thoại", ["thoai-nghiem-1-3d"]],
+      ["ngồi theo cảnh", ["sit-s01-a-3d"]],
+    ]);
+    expect([...hiddenOf(hides, ["dáng thoại"])]).toEqual([
+      "lip-a-01",
+      "thoai-lip-1-3d",
+      "sit-s01-a-3d",
+    ]);
+    // luật của repo chỉ áp lên bản của repo
+    const repoOnly = hideGroups(
+      ["sit-3d", "sit-s01-a-3d"],
+      () => false,
+      [{ key: "ngồi", match: "^sit-" }],
+      (n) => n.includes("s01"),
+    );
+    expect(repoOnly.map((g) => [g.key, [...g.names]])).toEqual([["ngồi", ["sit-s01-a-3d"]]]);
+    // luật trùng khoá khẩu hình gộp vào nhóm ấy
+    const merged = hideGroups(["lip-a-01", "talk-x-3d"], (n) => n.startsWith("lip-"), [
+      { key: MOUTH_KEY, match: "^talk-" },
+    ]);
+    expect(merged.map((g) => [g.key, [...g.names]])).toEqual([
+      [MOUTH_KEY, ["lip-a-01", "talk-x-3d"]],
+    ]);
+  });
 });
 
 describe("gập nhóm và đi phím", () => {
@@ -188,7 +225,7 @@ describe("người và URL", () => {
       angle: "far" as const,
       speed: 0.25,
       loop: false,
-      mouth: true,
+      show: [MOUTH_KEY, "dáng thoại"],
     };
     const p = writeLibrary(new URLSearchParams("t=1.5&cam=free"), v);
     expect(p.get("t")).toBe("1.5");
@@ -197,7 +234,12 @@ describe("người và URL", () => {
       angle: "near",
       speed: 1,
       loop: true,
-      mouth: false,
+      show: [],
     });
+    // khoá cũ `mouth=1`
+    expect(readLibrary(new URLSearchParams("library=1&mouth=1&show=a")).show).toEqual([
+      "a",
+      MOUTH_KEY,
+    ]);
   });
 });

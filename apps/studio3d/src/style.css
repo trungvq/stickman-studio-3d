@@ -1730,6 +1730,7 @@ body.library #libPlay {
 }
 
 #libList .lmore {
+  display: block;
   margin-top: 4px;
   font-size: 12px;
   color: var(--dim);
@@ -1739,18 +1740,24 @@ body.library #libPlay {
   color: var(--accent);
 }
 
-#libBody .lmouth {
+#libBody .lhides {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+#libBody .lhides[hidden] {
+  display: none;
+}
+
+#libBody .lhide {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--line);
   color: var(--dim);
   font-size: 12px;
-}
-
-#libBody .lmouth[hidden] {
-  display: none;
 }
 
 #libList .lgroup:not(.many) button.scene {
