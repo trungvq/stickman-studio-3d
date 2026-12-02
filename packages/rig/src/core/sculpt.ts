@@ -54,8 +54,9 @@ export function hairline(s: Sculpt, lon: number): number {
   } else if (fringe === "flat") {
     h -= s.fringe * (1 - step(55, 80, a));
   } else if (fringe === "split") {
-    // Mái rẽ đều từ ngôi xuống hai bên thái dương, nhọn ở ngôi
-    const u = Math.min(1, Math.abs(fromPart(s, lon)) / reach);
+    // Mái rẽ đều từ ngôi xuống hai bên thái dương, nhọn ở ngôi; `partRound` bo đỉnh thành vòm
+    const r = SCULPT_STYLES[s.style].partRound ?? 0;
+    const u = Math.min(1, (Math.hypot(fromPart(s, lon), r) - r) / reach);
     h = Math.min(h, s.front - s.fringe * (1 - (1 - u) ** 2));
   } else {
     // Mái quét từ ngôi sang tới thái dương bên kia, gặp mảng tóc bên tai thành góc
@@ -169,6 +170,8 @@ interface SculptStyleDef {
   fringe?: "sweep" | "split" | "flat";
   /** Mái hạ hết `fringe` sau bấy nhiêu độ kinh tính từ ngôi; mặc định 55 */
   reach?: number;
+  /** Mái `split`: chân tóc tại ngôi bo tròn trong chừng bấy nhiêu độ kinh thay mũi nhọn; mặc định 0 */
+  partRound?: number;
   /** Gờ chân tóc tại ngôi, độ; mặc định 4. */
   partRise?: number;
   /** Khấc mép mái và nét hất lên; docs/12-trang-phuc-3d.md#bob-và-ngang-vai-mái-lệch */
@@ -463,6 +466,17 @@ export const SCULPT_STYLES: Record<SculptStyle, SculptStyleDef> = {
       [80, 14, 1.3],
     ],
   },
+  curtainBob: {
+    // Bob mái rèm: vỏ mỏng mái rẽ hai bên từ ngôi bo tròn, phủ bởi lọn nướng từ lưới mẫu (mái rèm quét chéo, mảng rủ
+    // ôm má, đuôi hất ra). docs/12-trang-phuc-3d.md#bob-mái-rèm
+    spikes: [],
+    fringe: "split",
+    reach: 68,
+    partRound: 12,
+    rim: 0.25,
+    ease: 0.35,
+    cards: ["curtainBob", 0.3, 0.3],
+  },
   anime: {
     // Lọn dẹt chảy từ đỉnh: mái rủ so le, sườn và gáy hai lớp lọn chồng, lọn đỉnh nằm sát chảy ra trước
     spikes: [],
@@ -626,6 +640,10 @@ export const SCULPT_PRESETS = {
       volume: 0.07,
       length: 0.91,
     },
+  },
+  curtainBob: {
+    label: "Bob mái rèm",
+    sculpt: { style: "curtainBob", front: 46, part: 6, fringe: 14, volume: 0.05 },
   },
   shoulder: {
     label: "Ngang vai, mái lệch",
@@ -894,6 +912,7 @@ export const hash = (n: number) => {
 
 /** Chân tóc hạ dần xuống chỗ rời sọ trong bấy nhiêu độ trước `hangFrom`, kiểu không khai `hangEase` */
 export const HANG_EASE = 15;
+
 /** Số hàng mặt rủ */
 export const NK = 24;
 

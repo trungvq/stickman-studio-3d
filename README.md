@@ -316,7 +316,8 @@ pnpm --filter @stickman3d/rig build && node tools/nuong-toc.mjs <mẫu.fbx|.blen
   đầu tính từ đỉnh (đơn vị của mẫu), `auto` tìm cổ; `--klat` giãn độ từ đỉnh cho mắt đầu mẫu trùng mắt mặt chibi;
   `--min` ngưỡng phần lộ giữ lọn; `--widen` nới bề ngang cho lọn đè nhau thành mảng; `--mirror` khi ngôi của mẫu ở bên
   phải người (dữ liệu giữ ngôi ở `+x`); `--shell` chân tóc của vỏ nền lúc lọc lọn khuất, đặt như mẫu của kiểu.
-- **Bộ đã nướng**: `layered` từ `DummyHair.fbx` với `--crop 0.24`, còn lại mặc định.
+- **Bộ đã nướng**: `layered` từ `DummyHair.fbx` với `--crop 0.24`, còn lại mặc định; `curtainBob` từ `HairV.blend` với
+  `--crop 2.33 --klat 1 --min 0 --widen 1.3 --rows 16 --thick 0.3 --taper 0.3`.
 
 ## Đèn trong nhà
 

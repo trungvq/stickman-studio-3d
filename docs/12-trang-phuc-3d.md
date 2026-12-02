@@ -54,7 +54,7 @@ ba. `hairline` ở `core/sculpt.ts`; người 3D dựng lưới bằng `sculptMe
 
 Mặc định là tóc ngắn rẽ ngôi lệch của nam. `SCULPT_PRESETS` là bộ số mẫu — `short`
 (tóc nam ngắn), `buzz` (đầu đinh, `style: "buzz"`), `crop` (tròn ngắn, `style: "crop"`), `quiff` (mái dựng vuốt ngược, `style: "quiff"`), `spiky` (rối gai, `style: "spiky"`), `neat` (rẽ ngôi chải gọn,
-`style: "neat"`), `slick` (vuốt ngược, `style: "slick"`), `curly` (xoăn búp, `style: "curly"`), `afro` (xoăn bồng, `style: "afro"`), `bald` (hói đỉnh, `style: "bald"`), `baldLight` (hói nhẹ), `baldFront` (hói trán), `ponyHigh` (đuôi ngựa buộc cao, `style: "pony"`), `ponyLow` (đuôi ngựa buộc thấp), `bun` (búi cao, `style: "bun"`), `messy` (ngắn xù, `style: "messy"`, `length` 1.05), `round` (mái bằng tròn, `style: "round"`), `bang` (mái lệch), `bob`
+`style: "neat"`), `slick` (vuốt ngược, `style: "slick"`), `curly` (xoăn búp, `style: "curly"`), `afro` (xoăn bồng, `style: "afro"`), `bald` (hói đỉnh, `style: "bald"`), `baldLight` (hói nhẹ), `baldFront` (hói trán), `ponyHigh` (đuôi ngựa buộc cao, `style: "pony"`), `ponyLow` (đuôi ngựa buộc thấp), `bun` (búi cao, `style: "bun"`), `messy` (ngắn xù, `style: "messy"`, `length` 1.05), `round` (mái bằng tròn, `style: "round"`), `bang` (mái lệch), `curtainBob` (bob mái rèm, `style: "curtainBob"`), `bob`
 (ngang cằm, `style: "bob"`, `length` 0.91), `shoulder`
 (ngang vai mái lệch, `style: "shoulder"`, `length` 1.35), `center` (ngôi giữa dài, `style: "center"`), `anime` (anime lởm chởm, `style: "anime"`), `layered` (nhiều lớp lọn mái rẽ lệch, `style: "layered"`); áp mẫu là
 thay cả `sculpt`. `sculptPresetOf` cho biết bộ số đang đúng bằng mẫu nào.
@@ -208,6 +208,8 @@ tính từ ngôi mà mái hạ hết `fringe`.
   0.3) nên mép mái thành gờ tròn.
 - **`center`**: mái `split` nhọn ở ngôi — mép hạ theo `1 − (1 − u)²` của khoảng cách tới
   ngôi — xuống thái dương sau `reach` 70°; không vẽ đường ngôi. Mẫu đặt `part` 0.
+- `partRound` của kiểu (độ kinh, mặc định 0) bo đỉnh mái `split` tại ngôi thành vòm: khoảng cách tới ngôi đo bằng
+  `√(d² + r²) − r` thay `|d|`, nên chân tóc không gãy nhọn ở ngôi.
 
 Tóc rủ của kiểu có thể đổi `flare` thay `SCULPT_FLARE` (`center` xoè 0.14), và `tips` chia đuôi thành lọn nhọn: mỗi lọn rộng bấy nhiêu độ kinh, mũi lọn
 chạm `length`, giữa hai lọn ngắn hơn một khoảng theo `|·|^0.7` của khoảng cách tới mũi —
@@ -352,6 +354,17 @@ phải có lưới riêng.
   nếp ngôi `crease: [0.65, 0.055, 0.3]`, bên ngôi rủ `lock` 28; khấc mái
   `cut: [38, 3, 8, 4]`. Đuôi hất với `flare` 0.04, `curl: [0.25, 0.2, 0.12]`,
   gợn `wave: [60, 0.035]` và mép tròn `tips: [60, 0.1, true]`.
+
+### Bob mái rèm
+
+Kiểu `curtainBob` (mẫu `curtainBob`: `front` 46, `part` 6, `fringe` 14, `volume` 0.05) là bob ngang cằm mái rèm, dựng
+như `layered` (#lọn-nướng-từ-lưới-mẫu): vỏ mỏng không rủ, phủ bởi 92 lọn nướng từ một lưới bob dải tóc phẳng. Lọn cho
+mái rèm quét chéo che một bên trán, mảng rủ ôm má phía mái, bên kia vén sau tai, đuôi cong hất ra; không có `length`, vì
+mảng rủ của vỏ trùm lên lọn thì lọn chỉ thò ra thành mảnh vụn.
+
+- Vỏ: mái `split`, `reach` 68, đỉnh bo `partRound` 12, mỏng ở chân tóc rồi dày dần (`rim` 0.25, `ease` 0.35).
+- Lọn `cards: ["curtainBob", 0.3, 0.3]`, nướng bằng `tools/nuong-toc.mjs` với `--crop 2.33 --klat 1 --min 0 --widen 1.3
+  --rows 16 --thick 0.3 --taper 0.3`.
 
 ### Đuôi ngựa và búi
 
