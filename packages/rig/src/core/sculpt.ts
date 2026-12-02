@@ -1,6 +1,7 @@
 import { HAIR_GREY_AT, SculptSchema, type Sculpt, type SculptStyle } from "./schema";
 import { D, SCULPT_BANG_TIP, SCULPT_DEPTH } from "./constants";
 import { onSkull, type Vec3 } from "./sphere";
+import { SCULPT_CARDS, sculptCards, type SculptCardSet } from "./sculptCards";
 
 /** Lưới vỏ tóc: số cột kinh độ quanh sọ, số hàng từ chân tóc lên đỉnh */
 export const NT = 120;
@@ -206,6 +207,11 @@ interface SculptStyleDef {
   pony?: [width: number, arch: number, flat: number];
   /** Búi ở vĩ độ `tie` sau gáy: bán kính, chiều cao theo pháp tuyến bằng `squash` phần bán kính */
   bun?: [radius: number, squash: number];
+  /**
+   * Lọn nướng từ lưới mẫu (`SCULPT_CARDS`): tên bộ; bề dày bằng bấy nhiêu phần nửa bề ngang; độ thon `0…1` về mũi nhọn
+   * (`0` giữ bề ngang của dải mẫu tới ngọn, `1` thon như lọn dẹt). docs/12-trang-phuc-3d.md#lọn-nướng-từ-lưới-mẫu
+   */
+  cards?: [set: SculptCardSet, thick: number, taper: number];
 }
 
 /** Bảng hình của từng kiểu; JSON chỉ chọn tên kiểu và vài số nhỏ. docs/12-trang-phuc-3d.md#tóc-gai */
@@ -485,6 +491,11 @@ export const SCULPT_STYLES: Record<SculptStyle, SculptStyleDef> = {
       [-172, 72, 40, 345, 0.34, 0.12, -35],
     ],
   },
+  layered: {
+    // Nhiều lớp lọn dẹt nướng từ lưới mẫu, vỏ mỏng bên dưới che khe giữa các lọn
+    spikes: [],
+    cards: ["layered", 0.35, 0.3],
+  },
 };
 
 const FEMALE = {
@@ -636,6 +647,10 @@ export const SCULPT_PRESETS = {
       fringe: 0,
       volume: 0.16,
     },
+  },
+  layered: {
+    label: "Nhiều lớp lọn, mái rẽ lệch",
+    sculpt: { style: "layered", front: 38, ear: 4, sideburn: 28, nape: -24, part: 30, fringe: 10, volume: 0.06 },
   },
   shortMessy: {
     label: "Xù ngắn",
@@ -1279,6 +1294,39 @@ export function lockRings(
     t = t.map((x, d) => x * Math.cos(k) + b[d] * Math.sin(k)) as Vec3;
   }
   return rings;
+}
+
+/**
+ * Lọn nướng (`cards` của kiểu) ra vòng tiết diện như `lockRings`: mỗi hàng một vòng dẹt `RING` đỉnh quanh tâm hàng, bề
+ * ngang theo dải mẫu, bề dày theo pháp tuyến dải quay ra ngoài sọ; mũi là một đỉnh. `part` âm thì lật gương ngôi; `spike`
+ * bằng 0 thì không có lọn
+ */
+export function cardRings(s: Sculpt): Vec3[][][] {
+  const def = SCULPT_STYLES[s.style].cards;
+  if (!def || !(def[0] in SCULPT_CARDS) || s.spike <= 0) return [];
+  const [set, thickness, taper] = def;
+  const flip = s.part < 0 ? -1 : 1;
+  const side = (v: Vec3): Vec3 => [v[0] * flip, v[1], v[2]];
+  return sculptCards(set).map((rows) => {
+    const C = rows.map(([c]) => side(c));
+    const n = C.length;
+    return rows.map(([, w0], m): Vec3[] => {
+      if (m === n - 1) return [C[m]];
+      const v = m / (n - 1);
+      const tan = unitV(C[Math.min(m + 1, n - 1)].map((x, d) => x - C[Math.max(m - 1, 0)][d]) as Vec3);
+      const w = side(w0);
+      const half = Math.hypot(...w);
+      let up = unitV(cross(tan, w));
+      if (dot(up, C[m]) < 0) up = up.map((x) => -x) as Vec3;
+      const k = 1 + (Math.cos((Math.PI / 2) * v ** 1.6) ** 0.8 - 1) * taper;
+      const across = unitV(w);
+      return Array.from({ length: RING }, (_, i) => {
+        const a = (i / RING) * 2 * Math.PI;
+        const [u, t] = [Math.cos(a) * half * k, Math.sin(a) * half * k * thickness];
+        return C[m].map((x, d) => x + across[d] * u + up[d] * t) as Vec3;
+      });
+    });
+  });
 }
 
 /** Làm tròn đối xứng quanh 0 như `toFixed(1)`, nhanh hơn nhiều */

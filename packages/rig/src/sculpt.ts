@@ -1,7 +1,7 @@
 import { D, SCULPT_DEPTH, SCULPT_FLARE, SCULPT_HANG_FROM, SCULPT_TEMPLE, SCULPT_TUCK } from './core/constants';
 import { SculptSchema, type Sculpt } from './core/schema';
 import {
-  accentAt, AHOGE_ROOT, ahogeRings, bangAt, BUN_SEG, cross, CROWN_EASE, crownLat, curlCenters, dot, fromPart, hairline, HANG_EASE, hash, KNOT_RING_3D, knotEast, knotFrame, lockRings, NJ, NK, NT, partPlane, PONY_SEG, recession, RING, rootLat, rowEase, sculptSpikes, SCULPT_STYLES, shellLift, spikeRings, step, wispRings,
+  accentAt, AHOGE_ROOT, ahogeRings, bangAt, BUN_SEG, cardRings, cross, CROWN_EASE, crownLat, curlCenters, dot, fromPart, hairline, HANG_EASE, hash, KNOT_RING_3D, knotEast, knotFrame, lockRings, NJ, NK, NT, partPlane, PONY_SEG, recession, RING, rootLat, rowEase, sculptSpikes, SCULPT_STYLES, shellLift, spikeRings, step, wispRings,
 } from './core/sculpt';
 import { onSkull, type Vec3 } from './core/sphere';
 
@@ -223,6 +223,7 @@ export function sculptMesh(raw: Partial<Sculpt>, { cut, accent = false }: { cut?
   for (const [k, base, arch] of sculptSpikes(s)) tube(spikeRings(s, k, base, arch), 4);
   if (s.spike > 0) for (const k of def.locks ?? []) tube(lockRings(s, k), Math.max(4, Math.round(k[5] * 40)));
   for (const rings of ahogeRings(s)) tube(rings, 4);
+  for (const rings of cardRings(s)) tube(rings, 4);
 
   if (hanging) {
     const fwd: Vec3 = [0, 0, 1];

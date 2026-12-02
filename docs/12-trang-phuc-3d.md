@@ -33,7 +33,7 @@ ba. `hairline` ở `core/sculpt.ts`; người 3D dựng lưới bằng `sculptMe
 | `bangTo` | −50 | Kinh độ chỗ mái lệch rủ sâu nhất |
 | `bangThick` | 0.1 | Bề dày mép mái lệch, lần bán kính sọ |
 | `length` | 0 | Đuôi tóc dưới tâm đầu bấy nhiêu lần bán kính, đo theo trọng lực; `0` là tóc không rủ |
-| `style` | `plain` | Kiểu: `plain` vỏ trơn, `neat` chải gọn có rãnh ngôi và lọn chải, `spiky` lọn lá dày toả từ xoáy và mái răng cưa, `round` mái bằng khối tròn phồng, `center` ngôi giữa mái rẽ hai bên, `bob` đuôi cụp, `shoulder` ngang vai gợn sóng, `slick` trán cao vuốt ngược, `curly` xoăn búp, `bald` hói đỉnh chỉ còn vành tóc, `pony` đuôi ngựa, `bun` búi, `messy` ngắn xù mái răng cưa đuôi so le, `afro` xoăn bồng ôm cả đầu, `buzz` đầu đinh sát da, `crop` tròn ngắn có lọn xoáy, `quiff` mái dựng vuốt ngược, `anime` lọn dẹt nhọn chảy từ xoáy; hình của kiểu ở bảng `SCULPT_STYLES` |
+| `style` | `plain` | Kiểu: `plain` vỏ trơn, `neat` chải gọn có rãnh ngôi và lọn chải, `spiky` lọn lá dày toả từ xoáy và mái răng cưa, `round` mái bằng khối tròn phồng, `center` ngôi giữa mái rẽ hai bên, `bob` đuôi cụp, `shoulder` ngang vai gợn sóng, `slick` trán cao vuốt ngược, `curly` xoăn búp, `bald` hói đỉnh chỉ còn vành tóc, `pony` đuôi ngựa, `bun` búi, `messy` ngắn xù mái răng cưa đuôi so le, `afro` xoăn bồng ôm cả đầu, `buzz` đầu đinh sát da, `crop` tròn ngắn có lọn xoáy, `quiff` mái dựng vuốt ngược, `anime` lọn dẹt nhọn chảy từ xoáy, `layered` nhiều lớp lọn nướng từ lưới mẫu; hình của kiểu ở bảng `SCULPT_STYLES` |
 | `spike` | 1 | Hệ số nhân chiều dài gai, lọn vuốt và lọn dẹt của kiểu; `0` tắt cả ba |
 | `crownSide` / `crownBack` | 22 / 32 | Kiểu hói: vĩ độ mép trên vành tóc ở hai bên, sau gáy |
 | `crownFrom` / `crownEase` | 80 / 12 | Kiểu hói: kinh độ mũi trước của vành, và số độ kinh từ mũi tới chỗ vành mở hết bề cao |
@@ -56,7 +56,7 @@ Mặc định là tóc ngắn rẽ ngôi lệch của nam. `SCULPT_PRESETS` là 
 (tóc nam ngắn), `buzz` (đầu đinh, `style: "buzz"`), `crop` (tròn ngắn, `style: "crop"`), `quiff` (mái dựng vuốt ngược, `style: "quiff"`), `spiky` (rối gai, `style: "spiky"`), `neat` (rẽ ngôi chải gọn,
 `style: "neat"`), `slick` (vuốt ngược, `style: "slick"`), `curly` (xoăn búp, `style: "curly"`), `afro` (xoăn bồng, `style: "afro"`), `bald` (hói đỉnh, `style: "bald"`), `baldLight` (hói nhẹ), `baldFront` (hói trán), `ponyHigh` (đuôi ngựa buộc cao, `style: "pony"`), `ponyLow` (đuôi ngựa buộc thấp), `bun` (búi cao, `style: "bun"`), `messy` (ngắn xù, `style: "messy"`, `length` 1.05), `round` (mái bằng tròn, `style: "round"`), `bang` (mái lệch), `bob`
 (ngang cằm, `style: "bob"`, `length` 0.91), `shoulder`
-(ngang vai mái lệch, `style: "shoulder"`, `length` 1.35), `center` (ngôi giữa dài, `style: "center"`), `anime` (anime lởm chởm, `style: "anime"`); áp mẫu là
+(ngang vai mái lệch, `style: "shoulder"`, `length` 1.35), `center` (ngôi giữa dài, `style: "center"`), `anime` (anime lởm chởm, `style: "anime"`), `layered` (nhiều lớp lọn mái rẽ lệch, `style: "layered"`); áp mẫu là
 thay cả `sculpt`. `sculptPresetOf` cho biết bộ số đang đúng bằng mẫu nào.
 
 Các mẫu dưới đây ghép từ kiểu sẵn có và trường chung, không có hình riêng:
@@ -278,6 +278,28 @@ Như lọn vuốt, đổi dấu `part` là lật gương cả lọn.
   sợi vểnh. Gáy không có lọn: sau đầu là một khối liền. Một `puff` sau gáy cho đầu tròn ra
   sau. Mẫu `anime` có `front` 46, `ear` 10, `sideburn` 8, `nape` −14, `part` 0 (`puff` và lọn
   đo từ ngôi), `fringe` 0, `volume` 0.16.
+
+### Lọn nướng từ lưới mẫu
+
+Kiểu `layered` là vỏ mỏng phủ bởi **lọn nướng** (`cards` của bảng kiểu): đường đi và bề ngang từng lọn lấy từ một lưới
+tóc mẫu dựng bằng dải tóc phẳng (hair card), không phải số tay. Bảng `SCULPT_CARDS` (`core/sculptCards.ts`) giữ mỗi bộ
+lọn thành một chuỗi base64: mỗi lọn là dãy hàng từ chân tới ngọn, mỗi hàng là tâm và nửa bề ngang (véc-tơ) trên sọ đơn
+vị trước khi uốn theo đầu, ngôi lệch về `+x`.
+
+- `cards: [bộ, thick, taper]`: tiết diện mỗi hàng là vòng dẹt `RING` đỉnh, rộng bằng nửa bề ngang của hàng, dày `thick`
+  lần nửa bề ngang theo pháp tuyến dải quay ra ngoài sọ; `taper` `0…1` thon về mũi nhọn như lọn dẹt (`0` giữ bề ngang
+  của dải mẫu tới ngọn). Hàng cuối là mũi một đỉnh.
+- Lọn đi qua `humanHair` như lọn dẹt, nên ôm đầu `human` theo độ lệch mặt sọ; đổi dấu `part` thì lật gương cả bộ;
+  `spike` bằng `0` thì không có lọn (số khác không đổi chiều dài); mũ bỏ lọn có chân trong lòng mũ.
+- Vỏ bên dưới lấy chân tóc của JSON: đặt `front`, `ear`, `sideburn` cho vỏ phủ tới mép lọn ở trán, mai, không thì da
+  lộ qua khe lọn.
+- Nướng một bộ: đặt đầu ma-nơ-canh của lưới mẫu khớp sọ rig (cầu khớp phần sọ trên, ICP theo góc cúi và tỉ lệ), mỗi đỉnh
+  dải giữ hướng từ tâm sọ và độ cao trên mặt đầu mẫu, đặt lại đúng hướng ấy trên sọ đơn vị; độ từ đỉnh giãn cho mắt
+  đầu mẫu trùng mắt mặt chibi (mắt thấp hơn). Bỏ lọn không lộ ra ở hướng nhìn nào (trừ từ dưới cằm) hay lộ quá ít, lấy
+  mẫu lại theo chiều dài, nới bề ngang cho lọn đè nhau thành mảng: nhiều lọn mảnh thì nét viền giữa các lọn rối.
+- Bộ `layered`: tóc nam ngắn nhiều lớp, ngôi lệch, mái rẽ cong móc xuống mày, phủ nửa tai, gáy so le; 231 lọn, độ từ
+  đỉnh giãn `1.17`, bề ngang `1.4`. Mẫu `layered` có `front` 38, `ear` 4, `sideburn` 28, `nape` −24, `part` 30, `fringe`
+  10, `volume` 0.06. Lưới gấp ba kiểu `anime` (khoảng 31 nghìn tam giác).
 
 ### Tóc rủ
 
