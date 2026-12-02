@@ -177,14 +177,24 @@ for isl in islands.values():
     along = 0 if len(np.unique(U[:, 0].round(4))) >= len(np.unique(U[:, 1].round(4))) else 1
     key_ = U[:, along].round(4)
     rows = [vs[key_ == x] for x in np.unique(key_)]
-    if len(rows) < 2 or sum(len(r) < 2 for r in rows) > 1:
+    if len(rows) >= 2 and sum(len(r) < 2 for r in rows) <= 1:
+        edge = []
+        for r in rows:
+            across = np.array([isl[int(v)][1 - along] for v in r])
+            edge.append((int(r[across.argmin()]), int(r[across.argmax()])))
+        cards.append((along, edge))
+        continue
+    # UV dải xiên (hai mép lệch nhau theo chiều dọc): hàng toàn một đỉnh. Lấy hai cột ngoài cùng theo chiều ngang làm hai
+    # mép, xếp theo chiều dọc, ghép đỉnh theo thứ tự (cột lệch số đỉnh thì ghép theo tỉ lệ)
+    col = U[:, 1 - along].round(4)
+    lo, hi = vs[col == col.min()], vs[col == col.max()]
+    if col.min() == col.max() or min(len(lo), len(hi)) < 2:
         skipped += 1
         continue
-    edge = []
-    for r in rows:
-        across = np.array([isl[int(v)][1 - along] for v in r])
-        edge.append((int(r[across.argmin()]), int(r[across.argmax()])))
-    cards.append((along, edge))
+    lo, hi = (c[np.argsort([isl[int(v)][along] for v in c])] for c in (lo, hi))
+    n = max(len(lo), len(hi))
+    pick = lambda c, i: int(c[round(i * (len(c) - 1) / (n - 1))])
+    cards.append((along, [(pick(lo, i), pick(hi, i)) for i in range(n)]))
 
 # chân lọn: cả bộ chung một chiều UV theo đa số "đầu cao hơn là chân" (mỗi trục UV một phiếu riêng). Xét riêng từng dải thì
 # lọn mái cong móc xuống trán bị lật: ngọn nằm thấp hơn mà sát da hơn chân

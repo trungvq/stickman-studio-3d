@@ -306,7 +306,7 @@ pnpm --filter @stickman3d/rig build && node tools/nuong-toc.mjs <mẫu.fbx|.blen
 ```
 
 - **Mẫu**: lưới tóc (`--hair`) có UV chạy dọc từng dải, kèm lưới đầu ma-nơ-canh (`--head`); mặt nhìn `−y` của Blender
-  (phím 1 thấy mặt). Đầu nào của dải là chân thì cả bộ theo một chiều UV, chọn theo đa số "đầu cao hơn là chân".
+  (phím 1 thấy mặt); dải UV thẳng hàng hay xiên (hai mép lệch nhau theo chiều dọc) đều đọc được. Đầu nào của dải là chân thì cả bộ theo một chiều UV, chọn theo đa số "đầu cao hơn là chân".
 - **Ra** ở `tmp/nuong-toc/<tên>/`: `so.png` (trên: mẫu đặt vào hệ đầu rig, dưới: lọn đã nướng trên sọ rig, năm góc),
   `<tên>.b64`, các OBJ. `--write` ghi bộ vào `packages/rig/src/core/sculptCards.ts`; còn lại tay: kiểu trong
   `SCULPT_STYLES` với `cards: [tên, thick, taper]`, tên kiểu ở `SCULPT_STYLE_NAMES`, mẫu ở `SCULPT_PRESETS`, mục docs 12.
