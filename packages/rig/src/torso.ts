@@ -3,7 +3,7 @@ import { armholeAt, torsoSection, VEST, type ArmRoom } from './core/act3';
 import { D } from './core/constants';
 import type { Garment } from './core/schema';
 import {
-  COLLAR_INK, COLLAR_LEAN, COLLAR_LINE, curve, TRIM, GARMENT_STYLES, frontSide, garmentOf, humanNeckMin, INNER_COLLAR, NAPE, innerCollarShape, innerNeckOf, lerp, lerpAt, lipOf, neckRing, openBreak, profile, RIB_FRONT, spline,
+  COLLAR_INK, COLLAR_LEAN, COLLAR_LINE, curve, TRIM, GARMENT_STYLES, frontSide, garmentOf, humanNeckMin, INNER_COLLAR, NAPE, innerCollarOn, innerCollarShape, innerNeckOf, lerp, lerpAt, lipOf, neckRing, openBreak, profile, RIB_FRONT, spline,
   type Collar, type MarkFill, type P2, type Rig, type SP, type Surface,
 } from './core/torso';
 import { WrapSchema, type Drape, type Necklace, type Shades } from './core/schema';
@@ -36,13 +36,13 @@ export interface TorsoMesh {
    * `skin`: mảng da của người mặc đồ, vật liệu da tay trần, ghi độ sâu. `ink`: nét nhạt (`Mark.ink`), hình in màu `fill` pha
    * về màu thân bấy nhiêu. `neck`: da trong miệng cổ, cùng vật liệu ống cổ — chỗ nối với cổ không có nét
    */
-  fills: { pts: Vec3[]; tris: number[]; fill: MarkFill; decal?: { lift: number; normals: Vec3[] }; skin?: boolean; ink?: number; neck?: boolean }[];
+  fills: { pts: Vec3[]; tris: number[]; fill: MarkFill; decal?: { lift: number; normals: Vec3[] }; skin?: boolean; ink?: number; neck?: boolean; inner?: true }[];
   dots: { p: Vec3; k: number }[];
   /**
    * Tấm nổi khối (cổ bẻ, viền gân, mũ trùm, dải cổ chéo): lưới cột × hàng, hàng `rims` có nét viền. `neck`: da trong miệng
    * cổ (cổ chéo), dựng như `fills[].neck`
    */
-  sheets: { grid: Vec3[][]; rims: number[]; color: MarkFill; line: number; ink?: number; neck?: true }[];
+  sheets: { grid: Vec3[][]; rims: number[]; color: MarkFill; line: number; ink?: number; neck?: true; inner?: true }[];
   /**
    * Khối kín (đai, dây buộc, khoá, nút đai): tam giác quấn ra ngoài trong hệ thân `y` xuống. Có `ink` là đồ nhỏ (trang sức):
    * vỏ viền dày bấy nhiêu px, không nét hậu kỳ (`userData.noEdge`)
@@ -115,7 +115,7 @@ export function torsoMesh(raw: Partial<Garment> | undefined, rig: Rig, arm?: Arm
   // cổ `human` (nửa rộng nhân `human`, `humanNeckWidth`): mặt cắt thân (vai, gốc tay) giữ theo `g.neck` gốc, chỉ viền cổ,
   // cổ áo và cổ sơ mi `inner.collar` nới ra quanh chân cổ (`humanNeckMin`)
   const neckMin = human ? humanNeckMin(human) : undefined;
-  const g = neckMin === undefined ? g0 : { ...g0, neck: Math.max(g0.neck, neckMin + (g0.inner?.collar && def.shoulderFit ? INNER_COLLAR.inset : 0)) };
+  const g = neckMin === undefined ? g0 : { ...g0, neck: Math.max(g0.neck, neckMin + (innerCollarOn(g0) ? INNER_COLLAR.inset : 0)) };
   const { pts, back: depth, front } = torsoSection(pr.pts, g, rig.height, arm);
   const aAt = (y: number) => lerpAt(pts, y, 1, 0);
   const deep: P2[] = pts.map(([, y], i) => [depth[i], y]);
@@ -333,7 +333,7 @@ export function torsoMesh(raw: Partial<Garment> | undefined, rig: Rig, arm?: Arm
       continue;
     }
     const pts = dense(m.pts, m.closed || !!m.fill);
-    if (m.fill) out.fills.push({ ...fillMesh(pts, m.lift), fill: m.fill });
+    if (m.fill) out.fills.push({ ...fillMesh(pts, m.lift), fill: m.fill, ...(m.inner && { inner: m.inner }) });
     // viền mảng tô nhạt (`ink`): ống nét pha màu nét về màu áo
     if (m.k > 0) out.lines.push({ pts: pts.map((p) => onTorso(p)), k: m.k, ...(m.ink !== undefined && m.ink < 1 && { ink: m.ink }) });
   }
@@ -401,7 +401,7 @@ export function torsoMesh(raw: Partial<Garment> | undefined, rig: Rig, arm?: Arm
         (rib.lean ?? COLLAR_LEAN) * (1 - v) ** 2,
       );
     };
-    sheet(curve(NU, (u) => curve(NV, (v) => ribAt(360 * u, v))), [0, NV], "color", rib.line, COLLAR_INK);
+    sheet(curve(NU, (u) => curve(NV, (v) => ribAt(360 * u, v))), [0, NV], rib.fill ?? "color", rib.line, COLLAR_INK);
   }
 
   // miệng cổ của người mặc đồ lộ da: mặt khối từ viền cổ lên đỉnh và nắp đỉnh khối, dưới viền gân, cổ bẻ, áo trong
@@ -479,7 +479,7 @@ export function torsoMesh(raw: Partial<Garment> | undefined, rig: Rig, arm?: Arm
   }
   out.prints.push(...printParts(body, g));
   if (g.open) {
-    const o = openParts(body, g.inner?.color ?? 'accent');
+    const o = openParts(body, g.inner?.color ?? 'accent', !!def.zip);
     out.sheets.push(...o.sheets);
     out.solids.push(...o.solids);
   }
@@ -555,11 +555,12 @@ export function torsoMesh(raw: Partial<Garment> | undefined, rig: Rig, arm?: Arm
 
   const spec = def.collar?.(surf);
   if (spec) collarSheets(spec, surf, g.collarUp ?? 0);
-  // cổ sơ mi dưới áo khoác cổ V: miệng cổ, lá cổ màu áo trong
-  if (g.inner?.collar && def.shoulderFit) {
+  // cổ sơ mi dưới áo khoác cổ V, áo chui cổ tròn: miệng cổ, lá cổ màu áo trong
+  if (innerCollarOn(g)) {
     const C = INNER_COLLAR;
     const shape = innerCollarShape(g);
     const shirt = innerNeckOf(surf);
+    const n0 = out.sheets.length;
     collarSheets(
       {
         stand: C.stand,
@@ -569,7 +570,7 @@ export function torsoMesh(raw: Partial<Garment> | undefined, rig: Rig, arm?: Arm
         lift: [...C.lift],
         tip: C.tip,
         closed: shape.closed,
-        fill: g.inner.color ?? 'accent',
+        fill: g.inner?.color ?? 'accent',
         // không ống viền mép: trên sơ mi sáng ống viền pha màu nét đọc thành đường viền may nổi; mép cổ chỉ còn nét hậu kỳ
         line: 0,
       },
@@ -577,6 +578,7 @@ export function torsoMesh(raw: Partial<Garment> | undefined, rig: Rig, arm?: Arm
       0,
       C.fall,
     );
+    for (const sh of out.sheets.slice(n0)) sh.inner = true;
   }
   return out;
 }

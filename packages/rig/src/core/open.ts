@@ -13,6 +13,9 @@ import {
 import type { Vec3 } from "./sphere";
 import { ballSolid, type WrapBody, type WrapParts } from "./wrap";
 
+/** Răng khoá của áo khoá kéo mở: dải màu kim loại rộng `width` px sát mép vạt */
+export const ZIP_TEETH = { width: 1.2, color: "#b9b5ac" } as const;
+
 export interface OpenParts {
   sheets: WrapParts["sheets"];
   /** Cúc sơ mi; `ink` là vỏ viền mảnh, px */
@@ -21,10 +24,11 @@ export interface OpenParts {
 
 /**
  * Khe giữa hai vạt áo phanh vạt (`garment.open`) từ đáy chữ V xuống gấu: áo trong màu `inner` tới cạp, thắt lưng, quần
- * tới gấu; dải nổi dọc hai mép vạt; áo trong có cổ sơ mi thì thêm nẹp và cúc dọc giữa, dưới mũi cà vạt nếu có. Tấm phủ
- * khe mỗi hàng một độ cao, trải hết bề ngang khe: người ngồi gập theo hàng. docs/12-trang-phuc-3d.md#áo-khoác-phanh-vạt
+ * tới gấu; dải nổi dọc hai mép vạt; áo trong có cổ sơ mi thì thêm nẹp và cúc dọc giữa, dưới mũi cà vạt nếu có. `zip`: áo
+ * khoá kéo mở — áo trong buông tới gấu, răng khoá dọc hai mép. Tấm phủ khe mỗi hàng một độ cao, trải hết bề ngang khe:
+ * người ngồi gập theo hàng. docs/12-trang-phuc-3d.md#áo-khoác-phanh-vạt
  */
-export function openParts(b: WrapBody, inner: MarkFill): OpenParts {
+export function openParts(b: WrapBody, inner: MarkFill, zip = false): OpenParts {
   const { s } = b;
   const out: OpenParts = { sheets: [], solids: [] };
   const edge = openEdge(s);
@@ -32,12 +36,12 @@ export function openParts(b: WrapBody, inner: MarkFill): OpenParts {
   const F = OPEN_FRONT;
   const yV = s.top() + s.g.neckFront;
   const yEnd = s.yH - 0.3;
-  const yW = Math.min(yEnd, s.t(1 - F.waist));
+  const yW = zip ? yEnd : Math.min(yEnd, s.t(1 - F.waist));
   const rowsOf = (y0: number, y1: number) =>
     curve(Math.max(2, Math.ceil((y1 - y0) / 1.5)), (v) => lerp(y0, y1, v));
 
   /** Tấm phủ khe từ `y0` tới `y1`, lấn dưới dải mép vạt một px */
-  const cover = (y0: number, y1: number, lift: number, color: MarkFill) => {
+  const cover = (y0: number, y1: number, lift: number, color: MarkFill, inner?: true) => {
     if (y1 <= y0) return;
     const rows = rowsOf(y0, y1);
     const wide = Math.max(...rows.map(edge)) + 1;
@@ -48,9 +52,10 @@ export function openParts(b: WrapBody, inner: MarkFill): OpenParts {
       rims: [],
       color,
       line: 0,
+      ...(inner && { inner }),
     });
   };
-  cover(yV - 2, yW + 0.5, INNER_LIFT, inner);
+  cover(yV - 2, yW + 0.5, INNER_LIFT, inner, true);
   if (yW < yEnd) {
     cover(yW, Math.min(yEnd, yW + F.belt), F.beltLift, "line");
     cover(yW + F.belt - 0.5, yEnd, INNER_LIFT, "trouser");
@@ -82,6 +87,17 @@ export function openParts(b: WrapBody, inner: MarkFill): OpenParts {
     strip(k, yV, yW, [0]);
     strip(k, yW, yEnd, []);
   }
+  // răng khoá: dải sáng hẹp sát mép, nổi trên dải mép vạt
+  if (zip)
+    for (const k of [1, -1])
+      out.sheets.push({
+        grid: rowsOf(yV, yEnd - 1).map((y) =>
+          curve(1, (v) => b.raise(s.at(k * (edge(y) + ZIP_TEETH.width * v), y), F.lift[0] + 0.15)),
+        ),
+        rims: [],
+        color: ZIP_TEETH.color,
+        line: 0,
+      });
 
   if (!s.g.inner?.collar) return out;
   // nẹp sơ mi từ đáy chữ V cổ sơ mi (hay dưới mũi cà vạt) tới cạp, cúc giữa nẹp

@@ -1,12 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BadgeSchema, defaultCharacter, GarmentSchema, LettersSchema, OBI_KNOTS, ObiSchema, OpenSchema, PanelSchema, PatternSchema, PRINT_SHAPE_NAMES, PrintSchema, WrapSchema } from './core/schema';
+import * as THREE from 'three';
+import { BadgeSchema, defaultCharacter, FabricSchema, GarmentSchema, LettersSchema, OBI_KNOTS, ObiSchema, OpenSchema, PanelSchema, PatternSchema, PRINT_SHAPE_NAMES, PrintSchema, parseCharacter, WrapSchema } from './core/schema';
 import { flattenPath, PANEL_LIFT } from './core/panel';
 import { TORSO_DEPTH } from './core/constants';
 import { CHEST, CLOTH, GARMENT_STYLES, garmentOf, garmentShoulder, lerpAt, NECK_MIN, OPEN_FRONT, openBreak, profile, SHOULDER_REF, ZIP, type Surface } from './core/torso';
 import { cladProfile, cladThigh, roots3, THIGH_CLEAR } from './core/act3';
 import { signedVolume, wrapEdge } from './core/wrap';
+import { ZIP_TEETH } from './core/open';
 import { PRINT_SHAPES, WAKABA } from './core/print';
 import { torsoMesh, type TorsoMesh } from './torso';
+import { fromCharacter, type CharacterJson } from './stickman';
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -411,6 +414,24 @@ describe('mảng áo, hoạ tiết, áo trong', () => {
     expect(mesh({ style: 'shirt', inner: { collar: true } }).sheets.length).toBe(mesh({ style: 'shirt' }).sheets.length);
   });
 
+  it('áo len cổ tròn `inner.collar`: cổ sơ mi trên bo cổ, mảng áo trong giữa hai miệng cổ', () => {
+    const plain = mesh({ style: 'sweater' });
+    const shirt = mesh({ style: 'sweater', inner: { color: '#F3F1EC', collar: true } });
+    expect(shirt.sheets.length).toBe(plain.sheets.length + 2);
+    expect(shirt.sheets.filter((s) => s.inner)).toHaveLength(2);
+    expect(shirt.fills.filter((f) => f.inner && f.fill === '#F3F1EC')).toHaveLength(1);
+    expect(plain.fills.some((f) => f.inner)).toBe(false);
+  });
+
+  it('bomber: bo gấu màu `trim` thắt vào, khoá kéo mở có hai dải răng', () => {
+    const t = mesh({ style: 'bomber' });
+    expect(t.fills.some((f) => f.fill === 'trim')).toBe(true);
+    expect(t.profile.at(-1)![0]).toBeLessThan(mesh({ style: 'bomber', hemBand: false }).profile.at(-1)![0] - 4);
+    const open = mesh({ style: 'bomber', open: 18 });
+    expect(open.sheets.filter((s) => s.color === ZIP_TEETH.color)).toHaveLength(2);
+    expect(openBreak({ style: 'bomber', open: 18 })).toBe(9);
+  });
+
   it('`neckline` đè dáng cổ của kiểu, `marks: false` bỏ đặc điểm dán', () => {
     const v = mesh({ style: 'tshirt', neckline: 'v', neckFront: 30 });
     const u = mesh({ style: 'tshirt', neckFront: 30 });
@@ -690,5 +711,46 @@ describe('áo khoác phanh vạt', () => {
     const tiedPlacket = short.sheets.find((s) => s.color === SHIRT && s.rims.length === 2)!;
     const shortTie = short.fills.filter((f) => f.fill === '#7A2E2E');
     expect(Math.min(...ys(tiedPlacket.grid.flat()))).toBeGreaterThan(low(shortTie));
+  });
+});
+
+describe('vân vải', () => {
+  const build = (torso: Record<string, unknown>, hem?: Record<string, unknown>) => {
+    const r = parseCharacter({ name: 'van', palette: { clad: true }, pieces: { torso: { src: 'sculpt', ...torso }, ...(hem && { hem: { src: 'sculpt', ...hem } }) } });
+    expect(r.success).toBe(true);
+    const fig = fromCharacter(r.data as unknown as CharacterJson);
+    const out: { fab: boolean; attr: boolean }[] = [];
+    fig.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      const mat = m.material as THREE.ShaderMaterial | undefined;
+      if (m.isMesh && mat?.defines) out.push({ fab: 'FABRIC' in mat.defines, attr: !!m.geometry.attributes.fabric });
+    });
+    return out;
+  };
+
+  it('không khai vân thì không vật liệu nào bật FABRIC', () => {
+    expect(build({ color: '#7A4E33', garment: { style: 'cardigan' } }).some((m) => m.fab)).toBe(false);
+  });
+
+  it('thân, áo trong, váy có vân: mọi lưới vật liệu FABRIC mang thuộc tính `fabric`', () => {
+    for (const [torso, n] of [
+      [{ color: '#5C3A2B', garment: { style: 'cardigan', fabric: { kind: 'cable' } } }, 1],
+      [{ color: '#58233F', accent: '#B26C78', garment: { style: 'sweater', inner: { collar: true, fabric: { kind: 'floral' } } } }, 1],
+      [{ color: '#6E6A48', garment: { style: 'bomber', open: 18 } }, 1],
+    ] as const) {
+      const ms = build(torso as Record<string, unknown>);
+      expect(ms.filter((m) => m.fab).length, JSON.stringify(torso)).toBeGreaterThanOrEqual(n);
+      expect(ms.filter((m) => m.fab && !m.attr), JSON.stringify(torso)).toEqual([]);
+    }
+    const skirt = build({ color: '#EFE4CF', garment: { style: 'sweater' } }, { color: '#7A5A3E', skirt: { style: 'cone', fabric: { kind: 'floral' } } });
+    expect(skirt.filter((m) => m.fab)).toHaveLength(1);
+    expect(skirt.filter((m) => m.fab && !m.attr)).toEqual([]);
+  });
+
+  it('`FabricSchema`: mặc định thừng hai dải, tay áo theo thân', () => {
+    const f = FabricSchema.parse({ kind: 'cable' });
+    expect(f.cables).toEqual([20, 33]);
+    expect(f.sleeve).toBe(true);
+    expect(() => FabricSchema.parse({ kind: 'plaid' })).toThrow();
   });
 });

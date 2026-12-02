@@ -314,6 +314,16 @@ uniform mat3 uMapMatrix;
 attribute vec3 tint;
 varying vec3 vTint;
 #endif
+#ifdef HAIR
+attribute vec4 hairFlow;
+attribute float hairGrey;
+varying vec4 vHairFlow;
+varying float vHairGrey;
+#endif
+#ifdef FABRIC
+attribute vec4 fabric;
+varying vec4 vFabric;
+#endif
 void main(){
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vWorldPos = wp.xyz;
@@ -321,12 +331,192 @@ void main(){
   #ifdef USE_TINT
     vTint = tint;
   #endif
+  #ifdef HAIR
+    vHairFlow = hairFlow;
+    vHairGrey = hairGrey;
+  #endif
+  #ifdef FABRIC
+    vFabric = fabric;
+  #endif
   #ifdef MAP_MATRIX
     vUv = (uMapMatrix * vec3(uv, 1.0)).xy;
   #elif defined(USE_MAP)
     vUv = uv;
   #endif
   gl_Position = projectionMatrix * viewMatrix * wp;
+}
+`;
+
+// Bề mặt tóc dựng khối (docs/12-trang-phuc-3d.md#bề-mặt-tóc): vHairFlow = (hướng quanh khối, 0 ở ngọn → 1 ở chân sợi,
+// số sợi một vòng), vHairGrey = độ dồn bạc. Nét nhỏ hơn vài điểm ảnh thì nhạt dần về màu trung bình, nên khung rộng không
+// lấm tấm.
+const HAIR_GLSL = /* glsl */ `
+uniform vec2 uHair;
+uniform vec3 uGreyColor;
+varying vec4 vHairFlow;
+varying float vHairGrey;
+float hairHash(float n){ return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
+// Một lớp nét sợi: ô thứ i có nét với xác suất keep, mọc từ ngọn (hay chân) dài len, thon dần; px là số ô mỗi điểm ảnh
+float hairStrokes(float x, float along, float px, float seed, float width, float keep){
+  float i = floor(x), f = fract(x);
+  if (hairHash(i + seed) > keep) return 0.0;
+  float c0 = 0.25 + 0.5 * hairHash(i * 1.7 + seed + 3.1);
+  float len = 0.22 + 0.5 * hairHash(i * 3.1 + seed + 1.3);
+  float t = hairHash(i * 2.3 + seed + 7.7) < 0.7 ? along : 1.0 - along;
+  float rem = 1.0 - t / len;
+  if (rem <= 0.0) return 0.0;
+  float w = width * pow(rem, 0.6);
+  float aa = max(px, 1e-4);
+  return (1.0 - smoothstep(w - aa, w + aa, abs(f - c0))) * min(1.0, w / aa);
+}
+// Khúc sợi rải dọc sợi: mỗi ô chia khúc lệch nhau, khúc có nét với xác suất keep, thon nhọn hai đầu
+float hairBits(float x, float along, float px, float seed, float width, float keep){
+  float i = floor(x), f = fract(x);
+  float sg = along * 2.2 + hairHash(i + seed), j = floor(sg), fs = fract(sg);
+  if (hairHash(i * 1.31 + 17.0 * j + seed) > keep) return 0.0;
+  float c0 = 0.2 + 0.6 * hairHash(i * 2.7 + 5.0 * j + seed);
+  float w = width * smoothstep(0.0, 0.35, fs) * smoothstep(1.0, 0.65, fs);
+  float aa = max(px, 1e-4);
+  return (1.0 - smoothstep(w - aa, w + aa, abs(f - c0))) * min(1.0, w / aa);
+}
+vec3 hairSurface(vec3 base){
+  float n = abs(vHairFlow.w);
+  float ang = atan(vHairFlow.y, vHairFlow.x) / 6.2831853 + 0.5;
+  float x = ang * n;
+  // atan nhảy ở ±π: lấy cả đạo hàm của bản xoay nửa vòng
+  float px = min(fwidth(x), fwidth(fract(ang + 0.5) * n));
+  float along = vHairFlow.z;
+  vec3 c = base;
+  if (uHair.y > 0.0 && n > 0.0) {
+    float p = pow(uHair.y, mix(1.8, 0.5, clamp(vHairGrey, 0.0, 1.0)));
+    // lọn bạc nhiều ít khác nhau, đổi chậm quanh khối
+    float xl = x / 3.0, il = floor(xl);
+    float lock = mix(hairHash(il + 91.0), hairHash(il + 92.0), smoothstep(0.0, 1.0, fract(xl))) - 0.5;
+    p = clamp(p + 0.6 * lock * p * (1.0 - p), 0.0, 1.0);
+    // nền pha về màu bạc theo tỉ lệ; sợi bạc sáng hơn nền, sợi còn màu tối hơn nền, chênh nhẹ
+    c = mix(base, uGreyColor, p);
+    float fade = 1.0 - smoothstep(0.1, 0.25, px * 2.0);
+    if (fade > 0.0) {
+      float hi = hairBits(x * 2.0, along, px * 2.0, 3.0, 0.09, 0.1 + 0.5 * p);
+      float lo = hairBits(x * 2.0 + 0.5, along, px * 2.0, 29.0, 0.09, 0.1 + 0.5 * (1.0 - p));
+      c = mix(c, mix(c, uGreyColor, 0.4), hi * fade);
+      c = mix(c, mix(c, base, 0.4), lo * fade);
+    }
+  }
+  if (uHair.x > 0.0 && vHairFlow.w > 0.0) {
+    float lines = hairStrokes(x, along, px, 0.0, 0.09, 0.6) * (1.0 - smoothstep(0.12, 0.3, px));
+    lines = max(lines, 0.7 * hairStrokes(x * 2.5, along, px * 2.5, 19.0, 0.08, 0.45) * (1.0 - smoothstep(0.12, 0.3, px * 2.5)));
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    vec3 ink = mix(c + (1.0 - c) * 0.24, c * 0.66, smoothstep(0.2, 0.36, l));
+    c = mix(c, ink, uHair.x * lines);
+  }
+  return c;
+}
+`;
+
+// Vân vải (docs/12-trang-phuc-3d.md#vân-vải): vFabric = (cos, sin của góc quanh khối, px dọc xuống, px mỗi radian); px mỗi
+// radian âm là ống tay (không có trước sau), (0, 0) là tắt. Vân nhỏ dưới vài điểm ảnh nhạt dần về màu trung bình.
+const FABRIC_GLSL = /* glsl */ `
+uniform vec4 uFab;
+uniform vec4 uFabCable;
+uniform vec4 uFabCols;
+uniform vec3 uFabA, uFabB;
+varying vec4 vFabric;
+float fabHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+// Ống kín (thân, tay áo) quấn đủ số ô quanh vòng để chỗ nối ±π không lệch vân; tấm hở giữ ô cạnh S
+float fabWrap(float sc, float S){ return sc < 500.0 ? 6.2831853 * sc / max(1.0, floor(6.2831853 * sc / S + 0.5)) : S; }
+// Một lớp hoa: ô cạnh 1, bông năm cánh bán kính r lệch trong ô; trả (độ phủ cánh, độ phủ nhuỵ)
+vec2 fabFlower(vec2 q, float seed, float r, float aa){
+  vec2 cell = floor(q), f = fract(q) - 0.5;
+  if (fabHash(cell + seed) > uFab.y) return vec2(0.0);
+  vec2 c0 = (vec2(fabHash(cell + seed + 3.1), fabHash(cell + seed + 7.7)) - 0.5) * (0.9 - 2.0 * r);
+  float rr = r * (0.8 + 0.4 * fabHash(cell + seed + 1.9));
+  vec2 d = f - c0;
+  float th = atan(d.y, d.x) + 6.2831853 * fabHash(cell + seed + 5.3);
+  float l = length(d);
+  float edge = rr * (0.5 + 0.5 * pow(abs(cos(2.5 * th)), 0.8));
+  return vec2(1.0 - smoothstep(edge - aa, edge + aa, l), 1.0 - smoothstep(0.28 * rr - aa, 0.28 * rr + aa, l));
+}
+// Lá nhỏ: elip dẹt xoay ngẫu nhiên, lệch trong ô
+float fabLeaf(vec2 q, float seed, float r, float aa){
+  vec2 cell = floor(q), f = fract(q) - 0.5;
+  if (fabHash(cell + seed) > uFab.y) return 0.0;
+  vec2 c0 = (vec2(fabHash(cell + seed + 2.3), fabHash(cell + seed + 4.1)) - 0.5) * (0.9 - 2.0 * r);
+  float a = 6.2831853 * fabHash(cell + seed + 8.9);
+  vec2 d = mat2(cos(a), -sin(a), sin(a), cos(a)) * (f - c0);
+  float l = length(d / vec2(r, 0.45 * r));
+  return 1.0 - smoothstep(1.0 - aa / r, 1.0 + aa / r, l);
+}
+// Hai sợi thừng vặn quanh nhau trong dải ngang x (bề ngang dải là 1), dọc y (một vòng vặn là 1): độ cao vân 0..1
+float fabCable(float x, float y, float aa){
+  float s1 = 0.2 * sin(6.2831853 * y);
+  float w = 0.3;
+  float h1 = 1.0 - smoothstep(w * 0.35, w + aa, abs(x - s1));
+  float h2 = 1.0 - smoothstep(w * 0.35, w + aa, abs(x + s1));
+  float top = cos(6.2831853 * y) > 0.0 ? h1 : h2;
+  float under = cos(6.2831853 * y) > 0.0 ? h2 : h1;
+  float h = max(top, 0.55 * under);
+  // rãnh hai mép dải
+  return h * (1.0 - smoothstep(0.42, 0.5, abs(x)));
+}
+vec3 fabricSurface(vec3 base){
+  if (dot(vFabric.xy, vFabric.xy) < 0.25) return base;
+  float sc = abs(vFabric.w);
+  float ang = atan(vFabric.y, vFabric.x);
+  float u = ang * sc, v = vFabric.z;
+  // atan nhảy ở ±π: lấy cả đạo hàm của bản xoay nửa vòng
+  float u2 = fract(ang / 6.2831853 + 1.0) * 6.2831853 * sc;
+  float px = max(min(fwidth(u), fwidth(u2)), fwidth(v));
+  float S = uFab.x;
+  if (uFab.w < 0.5) {
+    // hoa nhí: hai lớp hoa lệch nửa ô, một lớp lá
+    // tính từ chỗ nối sau lưng: biên ô trùng chỗ nối
+    float uw = (ang + 3.14159265) * sc;
+    vec2 q = vec2(uw / fabWrap(sc, S), v / S);
+    float aa = px / S;
+    vec2 f1 = fabFlower(q, 0.0, 0.3, aa);
+    vec2 f2 = fabFlower(vec2(uw / fabWrap(sc, S / 1.35), v * 1.35 / S + 0.5), 11.0, 0.26, aa * 1.35);
+    float lf = fabLeaf(vec2(uw / fabWrap(sc, S / 1.15), v * 1.15 / S + 0.7), 23.0, 0.32, aa * 1.15);
+    vec3 c = mix(base, uFabB, lf * 0.85);
+    c = mix(c, uFabA, max(f1.x, f2.x * 0.9));
+    c = mix(c, uFabB, max(f1.y, f2.y));
+    vec3 avg = mix(mix(base, uFabB, uFab.y * 0.12), uFabA, uFab.y * 0.26);
+    return mix(avg, c, 1.0 - smoothstep(0.08, 0.2, aa));
+  }
+  float shade = 0.0;
+  float k = uFab.z;
+  if (uFab.w < 1.5 && vFabric.w > 0.0) {
+    // thừng vặn: dải gần nhất trong các dải lật qua trục, cả trước lẫn sau; đo theo bề ngang thật của hàng
+    // (độ dài (cos, sin) là 0.5 + 0.5 · tỉ số px mỗi radian của hàng trên của cả khối), nhạt dần ở hàng hẹp sát cổ
+    float rho = 2.0 * length(vFabric.xy) - 1.0;
+    float au = abs(u) * rho;
+    float back = 3.14159265 * sc * rho - au;
+    float best = 1e9, x = 0.0;
+    for (int i = 0; i < 4; i++) {
+      float c = uFabCols[i];
+      if (c < 0.0) continue;
+      float d = au - c;
+      if (abs(d) < abs(best)) best = d;
+      if (uFabCable.z > 0.5) { float e = back - c; if (abs(e) < abs(best)) best = e; }
+    }
+    x = best / S;
+    float aa = px / S;
+    float fade = (1.0 - smoothstep(0.08, 0.2, aa)) * smoothstep(0.55, 0.75, rho);
+    if (abs(x) < 0.5) {
+      float h = fabCable(x, v / uFabCable.x, aa);
+      // nửa sáng nửa tối quanh độ cao trung bình: vân không đổi màu trung bình
+      shade = (h - 0.45) * fade;
+      return base * (1.0 + k * shade);
+    }
+  }
+  float R = uFab.w < 1.5 ? uFabCable.y : S;
+  if (R > 0.0) {
+    R = fabWrap(sc, R);
+    float aa = px / R;
+    float fade = 1.0 - smoothstep(0.2, 0.45, aa);
+    shade = 0.5 * cos(6.2831853 * u / R) * fade;
+  }
+  return base * (1.0 + k * shade);
 }
 `;
 
@@ -343,6 +533,12 @@ varying vec2 vUv;
 #ifdef USE_TINT
 varying vec3 vTint;
 #endif
+#ifdef HAIR
+${HAIR_GLSL}
+#endif
+#ifdef FABRIC
+${FABRIC_GLSL}
+#endif
 ${COMMON}
 void main(){
   vec3 N = normalize(vNormal);
@@ -352,6 +548,12 @@ void main(){
   vec3 base = uColor;
   #ifdef USE_TINT
     base *= vTint;
+  #endif
+  #ifdef HAIR
+    base = hairSurface(base);
+  #endif
+  #ifdef FABRIC
+    base = fabricSurface(base);
   #endif
   float a = uOpacity;
   #ifdef USE_MAP
@@ -397,7 +599,35 @@ export interface NprOptions {
   group?: string;
   /** Màu từng đỉnh: thuộc tính `tint` của lưới nhân vào `color`; hai màu trên một vật mà chỗ giáp không có nét */
   tint?: boolean;
+  /** Bề mặt tóc dựng khối: vân sợi, sợi bạc theo thuộc tính `hairFlow`, `hairGrey` của lưới (`sculptHair`) */
+  hair?: { strands: number; grey: number; greyColor: string };
+  /** Vân vải theo thuộc tính `fabric` của lưới (`fabricLook`); lưới nào dùng vật liệu này cũng phải có thuộc tính ấy */
+  fabric?: FabricLook;
 }
+
+/** Vân vải đã đủ số (`fabricLook` của `garment.ts`): mọi trường là số, màu đã tính, để làm khoá cache */
+export interface FabricLook {
+  kind: 'floral' | 'cable' | 'rib';
+  size: number;
+  density: number;
+  strength: number;
+  color: string;
+  color2: string;
+  cables: number[];
+  twist: number;
+  rib: number;
+  back: boolean;
+}
+
+const FABRIC_KIND = { floral: 0, cable: 1, rib: 2 } as const;
+
+const fabricUniforms = (f: FabricLook) => ({
+  uFab: { value: new THREE.Vector4(f.size, f.density, f.strength, FABRIC_KIND[f.kind]) },
+  uFabCable: { value: new THREE.Vector4(f.twist, f.rib, f.back ? 1 : 0, 0) },
+  uFabCols: { value: new THREE.Vector4(...[0, 1, 2, 3].map((i) => f.cables[i] ?? -1)) },
+  uFabA: { value: new THREE.Color(f.color) },
+  uFabB: { value: new THREE.Color(f.color2) },
+});
 
 function shaded(defines: Record<string, string>, side: THREE.Side, own: Record<string, THREE.IUniform>) {
   return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, defines, side, premultipliedAlpha: true, uniforms: { ...G, ...own } });
@@ -418,8 +648,13 @@ export function npr(o: NprOptions = {}): THREE.ShaderMaterial {
   const key = JSON.stringify(o);
   const hit = cache.get(key);
   if (hit) return hit;
-  const defines: Record<string, string> = { ...(o.doubleSided ? { DOUBLE_SIDED: '' } : {}), ...(o.spread ? { KEY_SPREAD: '' } : {}), ...(o.flat ? { FLAT_KEY: '' } : {}), ...(o.tint ? { USE_TINT: '' } : {}) };
-  const m = shaded(defines, o.doubleSided ? THREE.DoubleSide : THREE.FrontSide, ownUniforms(o));
+  const defines: Record<string, string> = { ...(o.doubleSided ? { DOUBLE_SIDED: '' } : {}), ...(o.spread ? { KEY_SPREAD: '' } : {}), ...(o.flat ? { FLAT_KEY: '' } : {}), ...(o.tint ? { USE_TINT: '' } : {}), ...(o.hair ? { HAIR: '' } : {}), ...(o.fabric ? { FABRIC: '' } : {}) };
+  const h = o.hair;
+  const m = shaded(defines, o.doubleSided ? THREE.DoubleSide : THREE.FrontSide, {
+    ...ownUniforms(o),
+    ...(h && { uHair: { value: new THREE.Vector2(h.strands, h.grey) }, uGreyColor: { value: new THREE.Color(h.greyColor) } }),
+    ...(o.fabric && fabricUniforms(o.fabric)),
+  });
   if (o.ink) m.userData.ink = o.ink;
   // nét bóng dáng hậu kỳ coi hai vật liệu chỉ khác `doubleSided` là một: tay áo loe hai mặt liền vai thân áo
   if (o.ink) m.userData.inkKey = JSON.stringify({ ...o, doubleSided: undefined });

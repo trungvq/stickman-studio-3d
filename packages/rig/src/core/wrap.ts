@@ -50,6 +50,8 @@ export interface WrapParts {
     line: number;
     ink?: number;
     neck?: true;
+    /** Áo trong: người 3D vẽ vân vải `inner.fabric` */
+    inner?: true;
   }[];
   /** Khối kín: điểm, chỉ số tam giác quấn ra ngoài (hệ thân, `y` xuống) */
   solids: { pts: Vec3[]; tris: number[]; color: MarkFill }[];
@@ -427,6 +429,7 @@ export function wrapParts(b: WrapBody, w: Wrap): WrapParts {
       rims: [],
       color: "accent",
       line: 0,
+      inner: true,
     });
 
     if (op.cross > 0 && w.under > 0) {

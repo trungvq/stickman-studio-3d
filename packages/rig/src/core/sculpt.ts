@@ -1,4 +1,4 @@
-import { SculptSchema, type Sculpt, type SculptStyle } from "./schema";
+import { HAIR_GREY_AT, SculptSchema, type Sculpt, type SculptStyle } from "./schema";
 import { D, SCULPT_BANG_TIP, SCULPT_DEPTH } from "./constants";
 import { onSkull, type Vec3 } from "./sphere";
 
@@ -743,6 +743,20 @@ export const SCULPT_PRESETS = {
     label: "Búi thấp",
     sculpt: { style: "bun", front: 52, part: 0, fringe: 0, volume: 0.07, tie: 8, knotSize: 1.4 },
   },
+  bunWisps: {
+    label: "Búi thấp tóc con",
+    sculpt: {
+      style: "bun",
+      front: 50,
+      part: 25,
+      fringe: 10,
+      volume: 0.09,
+      tie: 8,
+      knotSize: 1.3,
+      wisps: 2,
+      wispLength: 0.85,
+    },
+  },
 } as const satisfies Record<string, { label: string; sculpt: Partial<Sculpt> }>;
 
 export type SculptPreset = keyof typeof SCULPT_PRESETS;
@@ -756,7 +770,10 @@ export function sculptPresetOf(raw: Partial<Sculpt> | undefined): SculptPreset |
   });
 }
 
-/** Bảng màu tóc mẫu cho `pieces.hair.color`; `accent` là màu phụ `pieces.hair.accent` */
+/**
+ * Bảng màu tóc mẫu cho `pieces.hair.color`; `grey`, `greyColor` là sợi bạc xen (`pieces.hair.grey`), áp mẫu là thay
+ * cả ba trường
+ */
 export const HAIR_COLORS = {
   black: { label: "Đen", color: "#1E1A18" },
   darkBrown: { label: "Nâu đen", color: "#2A221E" },
@@ -766,10 +783,55 @@ export const HAIR_COLORS = {
   ginger: { label: "Đỏ cam", color: "#B5622F" },
   blonde: { label: "Vàng", color: "#C9A15E" },
   platinum: { label: "Bạch kim", color: "#E2D5B5" },
+  ash: { label: "Xám tro", color: "#6E6A66" },
   grey: { label: "Xám", color: "#8F8B87" },
+  silver: { label: "Bạc", color: "#B9B6B1" },
   white: { label: "Bạc trắng", color: "#DAD6D0" },
-  saltPepper: { label: "Muối tiêu", color: "#3E3936", accent: "#9A958F" },
-} as const satisfies Record<string, { label: string; color: string; accent?: string }>;
+  touchGrey: { label: "Điểm bạc", color: "#2A221E", grey: 0.15, greyColor: "#A8A49E" },
+  saltPepperDark: { label: "Muối tiêu đậm", color: "#33302E", grey: 0.5, greyColor: "#9E9B97" },
+  saltPepper: { label: "Muối tiêu", color: "#3A3734", grey: 0.65, greyColor: "#AAA7A2" },
+  saltPepperLight: { label: "Muối tiêu nhạt", color: "#5C5956", grey: 0.8, greyColor: "#B3B0AB" },
+} as const satisfies Record<
+  string,
+  { label: string; color: string; grey?: number; greyColor?: string }
+>;
+
+/** Bề mặt tóc khi `pieces.hair` bỏ trống trường ấy. docs/12-trang-phuc-3d.md#bề-mặt-tóc */
+export const HAIR_LOOK = {
+  strands: 0.5,
+  grey: 0,
+  greyColor: "#AAA7A2",
+  greyAt: "sides",
+} as const satisfies HairLook;
+
+export type HairGreyAt = (typeof HAIR_GREY_AT)[number];
+export interface HairLook {
+  strands: number;
+  grey: number;
+  greyColor: string;
+  greyAt: HairGreyAt;
+}
+
+/** Bề mặt tóc của mảnh `pieces.hair` (hay vật cắm vào socket ấy), trường bỏ trống lấy `HAIR_LOOK` */
+export function hairLook(p: Partial<HairLook> = {}): HairLook {
+  return {
+    strands: p.strands ?? HAIR_LOOK.strands,
+    grey: p.grey ?? HAIR_LOOK.grey,
+    greyColor: p.greyColor ?? HAIR_LOOK.greyColor,
+    greyAt: p.greyAt ?? HAIR_LOOK.greyAt,
+  };
+}
+
+/**
+ * Sợi bạc dồn về đâu ở kinh độ `lon`, `u` phần chiều cao vỏ từ chân tóc (`0`) lên đỉnh (`1`): `0…1`, nhân vào số mũ của
+ * tỉ lệ bạc nên chỗ `1` bạc trước, chỗ `0` bạc sau cùng
+ */
+export function greyWeight(at: HairGreyAt, lon: number, u: number) {
+  const a = Math.abs(lon);
+  if (at === "even") return 0.5;
+  if (at === "front") return (1 - step(20, 75, a)) * (1 - 0.7 * step(0.25, 0.95, u));
+  return step(25, 85, a) * (1 - 0.8 * step(0.1, 0.9, u)) + 0.12 * (1 - u);
+}
 
 export type HairColor = keyof typeof HAIR_COLORS;
 
@@ -1063,6 +1125,93 @@ export function ahogeRings(s: Sculpt): Vec3[][][] {
   }
   return out;
 }
+
+/** Tóc con: số đoạn từ chân tới ngọn; lọn sau lùi `WISP_STEP` độ kinh về tai, không quá `WISP_BACK` */
+const WISP_SEG = 16;
+const WISP_STEP = 6;
+const WISP_BACK = 84;
+/** Tóc con bên ngôi lùi về tai bấy nhiêu độ kinh và ngắn còn bấy nhiêu phần, đủ khi ngôi lệch từ `WISP_PART_FULL` độ */
+const WISP_PART_BACK = 6;
+const WISP_PART_SHORT = 0.8;
+const WISP_PART_FULL = 15;
+
+/**
+ * Tóc con rủ quanh mặt (`wisps` lọn mỗi bên): chân dưới vỏ trên chân tóc ở kinh độ `wispAt`, rủ xuống tới `wispLength`
+ * dưới tâm đầu, cách da một khe, ngọn cong về phía má theo `wispCurl`; bên ngôi lùi về tai và ngắn hơn. Ra các vòng
+ * tiết diện như `spikeRings`, mỗi lọn một danh sách. docs/12-trang-phuc-3d.md#tóc-con-quanh-mặt
+ */
+export function wispRings(s: Sculpt): Vec3[][][] {
+  if (!(s.wisps > 0)) return [];
+  const sides = s.wispSide === "both" ? [1, -1] : s.wispSide === "left" ? [1] : [-1];
+  const rim = (SCULPT_STYLES[s.style].rim ?? 0.3) * s.volume;
+  const out: Vec3[][][] = [];
+  const lean = Math.sign(s.part || 1);
+  const lop = step(0, WISP_PART_FULL, Math.abs(s.part));
+  for (const side of sides)
+    for (let i = 0; i < s.wisps; i++) {
+      const h = hash(17 * i + (side * lean > 0 ? 5 : 0));
+      const parted = side * lean > 0 ? lop : 0;
+      const lon0 = side * Math.min(WISP_BACK, s.wispAt + WISP_PART_BACK * parted + WISP_STEP * i);
+      const low = rootLat(s, lon0);
+      const lat0 = Math.min(80, low + 8);
+      const cover = shellLift(
+        s,
+        lon0,
+        lat0,
+        rowEase(((lat0 - low) / (90 - low)) * NJ, s.style),
+        rim,
+      );
+      const width = s.wispWidth * (1 - 0.3 * h * Math.min(1, i));
+      const thick = width * 0.45;
+      const y0 = Math.sin(lat0 * D);
+      const y1 = -Math.min(
+        1.4,
+        s.wispLength * (1 - 0.22 * h * Math.min(1, i)) * (1 - (1 - WISP_PART_SHORT) * parted),
+      );
+      const curl = 24 * s.wispCurl;
+      // Rủ thẳng theo trọng lực: trên xích đạo ôm sọ, dưới đó buông dọc ở bề ngang của chân, ngọn cong vào má
+      const reach = Math.cos(lat0 * D) * (1 + cover);
+      const at = (v: number): Vec3 => {
+        const y = y0 + (y1 - y0) * v;
+        const lon = (lon0 - side * (curl * v * v + 2.5 * Math.sin(Math.PI * (2 * v + h)) * v)) * D;
+        const gap = 0.02 + thick + 0.05 * Math.sin(Math.PI * v) * (1 - 0.6 * s.wispCurl);
+        const off = cover - thick + (gap - cover + thick) * step(0, 0.3, v);
+        const hug = Math.sqrt(Math.max(0, 1 - y * y)) * (1 + off);
+        const r = Math.max(hug, reach * (1 - 0.12 * s.wispCurl * v * v));
+        return [r * Math.sin(lon), y, r * Math.cos(lon)];
+      };
+      const rings: Vec3[][] = [];
+      for (let m = 0; m <= WISP_SEG; m++) {
+        const v = m / WISP_SEG;
+        const p = at(v);
+        if (m === WISP_SEG) {
+          rings.push([p]);
+          break;
+        }
+        const q = at(v + 1e-3);
+        const t = unitV(q.map((x, d) => x - p[d]) as Vec3);
+        const side3 = unitV(cross(t, unitV(p)));
+        const up = cross(side3, t);
+        const r = width * (1 - 0.3 * v) * Math.cos((Math.PI / 2) * v ** 2) ** 0.6;
+        const k = thick * (1 - 0.5 * v);
+        rings.push(
+          Array.from({ length: RING }, (_, j) => {
+            const a = (j / RING) * 2 * Math.PI;
+            return p.map(
+              (x, d) => x + side3[d] * Math.cos(a) * r + up[d] * Math.sin(a) * k,
+            ) as Vec3;
+          }),
+        );
+      }
+      out.push(rings);
+    }
+  return out;
+}
+
+const unitV = (v: Vec3): Vec3 => {
+  const k = Math.hypot(...v) || 1;
+  return v.map((x) => x / k) as Vec3;
+};
 
 /** Lọn dẹt: số đoạn từ chân tới mũi */
 const LOCK_SEG = 12;

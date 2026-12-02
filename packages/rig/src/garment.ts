@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hullMaterial, npr, surface } from './npr';
+import { hullMaterial, npr, surface, type FabricLook } from './npr';
 import { canvasTexture } from './decal';
 import { path2D } from './canvas';
 import { WAKABA, type PrintArt, type PrintPart } from './core/print';
 import { APRON_BAND, APRON_FLOOR, APRON_KNEEL_EASE, APRON_LEG, APRON_LIFT, D, LIMB_CURVE, RIG, SKIRT_EASE, TORSO_DEPTH } from './core/constants';
 import { apronBow, apronOf, drape, drapeAt, drapeFloor, drapeLength, hemHang, hemReach, kneelOn, sectionFront, wrapHemEdge, wrapHemOf } from './core/hem';
-import type { Garment, Skirt } from './core/schema';
+import type { Fabric, Garment, Skirt } from './core/schema';
 import { profileAt, skirtCover, skirtFall, skirtSpread, skirtTube } from './core/skirtShape';
-import { lapFold, type Lap, type MarkFill } from './core/torso';
+import { BELLY, bellyAt, curve as samples, lapFold, type Lap, type MarkFill } from './core/torso';
 import { torsoMesh, type ArmRoom, type NeckWear, type Rig } from './torso';
 
 // Dựng thân áo và váy của rig thành mesh. Rig đo bằng px trong hệ nhóm thân (gốc ở hông, y xuống);
@@ -20,7 +20,10 @@ const v3 = ([x, y, z]: Vec3) => new THREE.Vector3(x * U, -y * U, z * U);
 /** Khối thân áo thò xuống dưới cạp váy bấy nhiêu px, trong váy */
 const TUCK_DEPTH = 1;
 
-interface Palette { color: string; accent?: string; ink: string; skin?: string; trouser?: string }
+interface Palette { color: string; accent?: string; ink: string; skin?: string; trouser?: string; trim?: string }
+
+/** Màu bo dệt gân của thân áo (`garment.trim`): bỏ trống là màu áo tối đi */
+export const trimColor = (garment: Partial<Garment> | undefined, color: string) => garment?.trim ?? new THREE.Color(color).multiplyScalar(0.72).getStyle();
 
 /** Tham số vật liệu da của người 3D: thân trần, mảng da trên thân áo và tay chân trần cùng tham số là cùng một vật liệu, chỗ nối không có nét */
 export const skinLook = (color: string) => ({ color, stipple: 0.035, stippleScale: 4, soft: 1, flat: true });
@@ -52,7 +55,7 @@ const clothLineR = (rig: Rig, k: number) => ((k * rig.stroke * U) / 2) * (CLOTH_
  * Vật liệu vải chung của thân áo và tay áo khác màu ở người mặc đồ: màu từng đỉnh (`tint`), nét bóng dáng `ink`. Một vật liệu
  * thì nét bóng dáng hậu kỳ coi thân và tay là một vật: vai liền không đường may như thân và tay cùng màu
  */
-export const clothMaterial = (ink: number, doubleSided?: boolean) => npr({ color: '#ffffff', stipple: 0.05, stippleScale: 3, soft: 1, ink, tint: true, ...(doubleSided && { doubleSided }) });
+export const clothMaterial = (ink: number, doubleSided?: boolean, fabric?: FabricLook) => npr({ color: '#ffffff', stipple: 0.05, stippleScale: 3, soft: 1, ink, tint: true, ...(doubleSided && { doubleSided }), ...(fabric && { fabric }) });
 
 /** Tô cả lưới một màu cho vật liệu `tint` */
 export function paint(geo: THREE.BufferGeometry, color: string) {
@@ -61,13 +64,102 @@ export function paint(geo: THREE.BufferGeometry, color: string) {
   geo.setAttribute('tint', new THREE.BufferAttribute(a, 3));
 }
 
-function colorOf(fill: MarkFill, { color, accent, ink, skin, trouser }: Palette): string {
+function colorOf(fill: MarkFill, { color, accent, ink, skin, trouser, trim }: Palette): string {
   if (fill === 'color') return color;
+  if (fill === 'trim') return trim ?? color;
   if (fill === 'skin') return skin ?? '#f0d9b8';
   if (fill === 'trouser') return trouser ?? ink;
   if (fill === 'line') return ink;
   if (fill === 'accent') return accent ?? new THREE.Color(color).multiplyScalar(0.7).getStyle();
   return fill;
+}
+
+/** Cỡ mặc định của vân vải theo kiểu, px: ô một bông, bề ngang dải thừng, khoảng cách gân */
+export const FABRIC_SIZE = { floral: 6, cable: 8, rib: 3 } as const;
+
+/** Vân gân của bo dệt (`trim`: cổ, cổ tay, gấu bomber) */
+export const RIB_TRIM: Fabric = { kind: 'rib', size: 2.2, strength: 0.35, color: '#ffffff', density: 0, cables: [], rib: 0, sleeve: false };
+
+/** Vân vải đã đủ số trên vải màu `base`: màu lá bỏ trống là màu hoa pha nửa về màu vải */
+export function fabricLook(f: Fabric, base: string): FabricLook {
+  const size = f.size ?? FABRIC_SIZE[f.kind];
+  return {
+    kind: f.kind, size, density: f.density, strength: f.strength, color: f.color,
+    color2: f.color2 ?? new THREE.Color(f.color).lerp(new THREE.Color(base), 0.5).getStyle(),
+    cables: f.cables.slice(0, 4), twist: f.twist ?? 1.6 * size, rib: f.rib, back: true,
+  };
+}
+
+/** Nửa chu vi ellipse bán trục `a`, `d` (Ramanujan) */
+const halfPerimeter = (a: number, d: number) => (Math.PI / 2) * (3 * (a + d) - Math.sqrt((3 * a + d) * (a + 3 * d)));
+/** px dọc mặt vải mỗi radian quanh khối ở tiết diện nửa rộng `a`, nửa sâu trước `df`, sau `db` */
+const fabricScale = (a: number, df: number, db: number) => (halfPerimeter(a, df) + halfPerimeter(a, db)) / (2 * Math.PI);
+/**
+ * px mỗi radian của cả khối thân: đo ở hàng rộng nhất. Một số cho mọi hàng nên vân chạy theo kinh tuyến — gân, thừng chụm
+ * lại chỗ thân thu (vai, bo gấu) như vải thật, không xiên
+ */
+const bodyScale = (profile: [number, number][], front: number[], depth: number[]) => {
+  let i = 0;
+  profile.forEach(([a], r) => (a > profile[i][0] ? (i = r) : 0));
+  return fabricScale(profile[i][0], front[i], depth[i]);
+};
+
+/**
+ * Thuộc tính `fabric` cho điểm (px hệ thân) trên mặt khối thân: góc ellipse quanh trục từ giữa trước, `y`, px mỗi radian.
+ * `profile` / `front` / `depth` là mặt cắt và bề sâu của khối (`torsoMesh`)
+ */
+/**
+ * Tỉ số px mỗi radian của từng hàng trên của cả khối (`bodyScale`), ghi vào độ dài `(cos, sin)` của thuộc tính `fabric`
+ * (`0.5 + 0.5 · tỉ số`): gân, hoa theo góc chung cả khối cho liền vòng; thừng theo bề ngang thật của hàng nên đứng thẳng
+ */
+function rowRatio(profile: [number, number][], front: number[], depth: number[], k: number) {
+  return profile.map(([a], r) => 0.5 + (0.5 * fabricScale(a, front[r], depth[r])) / k);
+}
+
+export function bodyFabric(profile: [number, number][], front: number[], depth: number[]) {
+  const at = (y: number, k: number[] | 'a') => {
+    const val = (i: number) => (k === 'a' ? profile[i][0] : k[i]);
+    if (y <= profile[0][1]) return val(0);
+    for (let i = 1; i < profile.length; i++)
+      if (profile[i][1] >= y) {
+        const u = (y - profile[i - 1][1]) / (profile[i][1] - profile[i - 1][1] || 1);
+        return val(i - 1) + (val(i) - val(i - 1)) * u;
+      }
+    return val(profile.length - 1);
+  };
+  const k = bodyScale(profile, front, depth);
+  const ratio = rowRatio(profile, front, depth, k);
+  return ([x, y, z]: Vec3): [number, number, number, number] => {
+    const a = Math.max(at(y, 'a'), 1e-3), df = Math.max(at(y, front), 1e-3), db = Math.max(at(y, depth), 1e-3);
+    const p = Math.atan2(x / a, z / (z > 0 ? df : db)), m = at(y, ratio);
+    return [m * Math.cos(p), m * Math.sin(p), y, k];
+  };
+}
+
+/** Gắn thuộc tính `fabric` từ hàm của từng điểm px (theo thứ tự đỉnh); không có hàm là tắt (`0`) */
+export function setFabric(geo: THREE.BufferGeometry, pts: Vec3[] | undefined, f?: (p: Vec3, i: number) => [number, number, number, number]) {
+  const n = geo.attributes.position.count, a = new Float32Array(4 * n);
+  if (f && pts) for (let i = 0; i < n; i++) a.set(f(pts[i], i), 4 * i);
+  geo.setAttribute('fabric', new THREE.BufferAttribute(a, 4));
+}
+
+/** px dọc mặt vải mỗi radian của tấm không quấn quanh khối: góc nhỏ, atan của shader trả đúng px */
+const SHEET_SCALE = 1000;
+
+/** Thuộc tính `fabric` cho tấm cột × hàng: `u` dọc cột (theo hàng đầu), `v` dọc hàng; vân gân chạy ngang tấm */
+function sheetFabric(grid: Vec3[][]): [number, number, number, number][] {
+  const d = (p: Vec3, q: Vec3) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  const out: [number, number, number, number][] = [];
+  let u = 0;
+  grid.forEach((col, i) => {
+    if (i) u += d(col[0], grid[i - 1][0]);
+    let v = 0;
+    col.forEach((p, j) => {
+      if (j) v += d(p, col[j - 1]);
+      out.push([Math.cos(u / SHEET_SCALE), Math.sin(u / SHEET_SCALE), v, SHEET_SCALE]);
+    });
+  });
+  return out;
 }
 
 function tubeMesh(pts: Vec3[], r: number, mat: THREE.Material, closed = false) {
@@ -121,6 +213,18 @@ function bodyGeometry(profile: [number, number][], depth: number[], cut?: number
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
+  // vân vải: góc quanh khối từ giữa trước, `y`, px mỗi radian của cả khối
+  const k = bodyScale(profile, front, depth);
+  const ratio = rowRatio(profile, front, depth, k);
+  const fab: number[] = [ratio[0], 0, yTop, k];
+  profile.forEach(([, y], r) => {
+    for (let i = 0; i < N; i++) {
+      const p = (2 * Math.PI * i) / N;
+      fab.push(ratio[r] * Math.cos(p), ratio[r] * Math.sin(p), y, k);
+    }
+  });
+  fab.push(ratio[last], 0, yBot, k);
+  g.setAttribute('fabric', new THREE.Float32BufferAttribute(fab, 4));
   return g;
 }
 
@@ -260,8 +364,13 @@ function printMesh(p: PrintPart, ink: string) {
  */
 export function sculptTorso(spine: THREE.Object3D, { garment, rig, color, accent, ink, skin, trouser, arm, tuck = Infinity, sil, lap, neck, cloth, human, armhole }: { garment?: Partial<Garment>; rig: Rig; arm?: ArmRoom; tuck?: number; sil?: number; lap?: Lap; neck?: NeckWear; cloth?: THREE.Material; human?: number; armhole?: string } & Palette) {
   const t = torsoMesh(garment, rig, arm, neck, human, armhole);
-  const pal = { color, accent, ink, skin, trouser };
-  const matOf = (fill: MarkFill, soft = 1) => npr({ color: colorOf(fill, pal), stipple: 0.05, stippleScale: 3, soft });
+  const pal = { color, accent, ink, skin, trouser, trim: trimColor(garment, color) };
+  // vân vải: thân áo (`garment.fabric`), áo trong (`inner.fabric`), bo dệt gân (`trim`)
+  const bodyLook = garment?.fabric && fabricLook(garment.fabric, color);
+  const fab = bodyFabric(t.profile, t.front, t.depth);
+  const lookOf = (fill: MarkFill, inner?: boolean) =>
+    fill === 'trim' ? fabricLook(RIB_TRIM, pal.trim) : inner && garment?.inner?.fabric ? fabricLook(garment.inner.fabric, colorOf(fill, pal)) : undefined;
+  const matOf = (fill: MarkFill, soft = 1) => npr({ color: colorOf(fill, pal), stipple: 0.05, stippleScale: 3, soft, ...(fill === 'color' && bodyLook && { fabric: bodyLook }) });
   const inkMat = clothLineMat(ink, color);
   const lineR = (k: number) => clothLineR(rig, k);
   /** Nét đã khai độ đậm riêng (`ink`: cổ, nẹp, viền gân, viền mảng) giữ bề dày và màu pha về mực đã chỉnh, không theo `CLOTH_LINE` */
@@ -277,7 +386,7 @@ export function sculptTorso(spine: THREE.Object3D, { garment, rig, color, accent
   const inkGap = Math.max(...t.depth) / 100;
   const bare = !!skinInk && sameColor(color, skin);
   if (cloth && !bare) paint(body, color);
-  const m = new THREE.Mesh(body, bare ? skinInk : cloth ?? (sil ? npr({ color, stipple: 0.05, stippleScale: 3, soft: 1, ink: sil }) : matOf('color')));
+  const m = new THREE.Mesh(body, bare ? skinInk : cloth ?? (sil ? npr({ color, stipple: 0.05, stippleScale: 3, soft: 1, ink: sil, ...(bodyLook && { fabric: bodyLook }) }) : matOf('color')));
   m.castShadow = true;
   add(m);
   const h = new THREE.Mesh(body, hullMaterial(0.026, ink));
@@ -318,7 +427,9 @@ export function sculptTorso(spine: THREE.Object3D, { garment, rig, color, accent
     }
     if (!f.decal) {
       // mảng nằm trên mặt thân như chính thân: mép trên áo trong sát vành cổ không nhận nét bóng dáng của thân
-      const fm = new THREE.Mesh(g, npr({ color: colorOf(f.fill, pal), stipple: 0.04, soft: 1, doubleSided: true }));
+      const look = lookOf(f.fill, f.inner);
+      if (look) setFabric(g, f.pts, fab);
+      const fm = new THREE.Mesh(g, npr({ color: colorOf(f.fill, pal), stipple: 0.04, soft: 1, doubleSided: true, ...(look && { fabric: look }) }));
       fm.userData.inkSkip = m;
       add(fm);
       continue;
@@ -377,7 +488,13 @@ export function sculptTorso(spine: THREE.Object3D, { garment, rig, color, accent
       add(sm);
       continue;
     }
-    const sm = new THREE.Mesh(sheetGeometry(s.grid), npr({ color: colorOf(s.color, pal), stipple: 0.04, soft: 1, doubleSided: true }));
+    const look = lookOf(s.color, s.inner);
+    const sg = sheetGeometry(s.grid);
+    if (look) {
+      const along = s.color === 'trim' ? sheetFabric(s.grid) : undefined;
+      setFabric(sg, s.grid.flat(), along ? (_, i) => along[i] : fab);
+    }
+    const sm = new THREE.Mesh(sg, npr({ color: colorOf(s.color, pal), stipple: 0.04, soft: 1, doubleSided: true, ...(look && { fabric: look }) }));
     sm.castShadow = true;
     add(sm);
     const under = colorOf(s.color, pal);
@@ -400,7 +517,8 @@ export function sculptTorso(spine: THREE.Object3D, { garment, rig, color, accent
     // khối màu áo cùng vật liệu với thân: chỗ cắm vào thân không có nét
     const same = cloth && !bare && sameColor(c, color);
     if (same) paint(g, c);
-    const sm = new THREE.Mesh(g, same ? cloth : sil ? npr({ color: c, stipple: 0.05, stippleScale: 3, soft: 1, ink: sil }) : matOf(s.color));
+    if (bodyLook && (s.color === 'color' || same)) setFabric(g, s.pts);
+    const sm = new THREE.Mesh(g, same ? cloth : sil ? npr({ color: c, stipple: 0.05, stippleScale: 3, soft: 1, ink: sil, ...(bodyLook && s.color === 'color' && { fabric: bodyLook }) }) : matOf(s.color));
     sm.castShadow = true;
     // đồ nhỏ (trang sức) có vỏ viền mảnh riêng: nét hậu kỳ hai mép lấp kín vật vài điểm ảnh
     if (s.ink !== undefined) sm.userData.noEdge = true;
@@ -410,7 +528,7 @@ export function sculptTorso(spine: THREE.Object3D, { garment, rig, color, accent
     add(hl);
   }
   for (const p of t.prints) if (p.grid.some((col) => col.some(shown))) add(printMesh(p, ink));
-  const out = { profile: t.profile, depth: t.depth, skin: skinFill, refold: undefined as ((dir: [number, number]) => void) | undefined };
+  const out = { profile: t.profile, depth: t.depth, front: t.front, ...(garment?.belly && { belly: { size: garment.belly, side: garment.bellySide ?? BELLY.side } }), skin: skinFill, refold: undefined as ((dir: [number, number]) => void) | undefined };
   if (!lap) return out;
   // gập từ hình đứng giữ sẵn, đơn vị three
   // mỗi lưới: đỉnh đứng, chỗ thấp nhất và nhô trước nhất (px); lưới nằm hẳn trên chỗ gập thì gập lại không đổi gì
@@ -450,7 +568,26 @@ export function sculptTorso(spine: THREE.Object3D, { garment, rig, color, accent
  * đùi, gối, cổ chân `legR`. `seat`: đỉnh khối hông
  * (three, hệ thân) mà vạt treo hông phải trùm; `curve`: `palette.limbCurve`. `legs`: hai chân trong hệ thân của váy `cone`
  */
-export interface SkirtOptions { skirt: Skirt; rig: Rig; color: string; ink: string; thighs: { hip: Vec3; dir: Vec3 }[]; legW: number; knee?: number; legR?: readonly [number, number, number]; body?: { profile: [number, number][]; depth: number[] }; seat?: ArrayLike<number>; curve?: number; legs?: HemLeg[] }
+export interface SkirtOptions { skirt: Skirt; rig: Rig; color: string; ink: string; thighs: { hip: Vec3; dir: Vec3 }[]; legW: number; knee?: number; legR?: readonly [number, number, number]; body?: SkirtBody; seat?: ArrayLike<number>; curve?: number; legs?: HemLeg[] }
+
+/**
+ * Thân áo đã dựng mà váy bám: mặt cắt, nửa sâu nửa sau (`depth`) và nửa trước (`front`, có bụng phệ, ngực nở) từng hàng;
+ * `belly` là `garment.belly` / bề ngang bụng (`bellySide · belly`) của thân áo, có thì váy `cone` ôm bụng dưới cạp
+ */
+export interface SkirtBody { profile: [number, number][]; depth: number[]; front?: number[]; belly?: { size: number; side: number } }
+
+/**
+ * Váy ôm bụng phệ: dưới cạp vải phủ nửa trước bụng tới chỗ bụng nhạt dưới `SKIRT_BELLY.end` (phần của `belly`), rồi buông
+ * xuống gấu; vành gấu phía trước nhô thêm `drape` lần chỗ bụng nhô nhất dưới cạp, nhân độ buông của đùi
+ */
+export const SKIRT_BELLY = { end: 0.1, step: 3, drape: 0.4 } as const;
+
+/** Vòng `n` điểm ở độ cao `y`: nửa rộng `a`, nửa sâu sau `d`, trước `f` (px, hệ thân) */
+const halfRing = (a: number, d: number, f: number, y: number, n = 48): Vec3[] =>
+  Array.from({ length: n }, (_, i) => {
+    const p = (2 * Math.PI * i) / n, c = Math.cos(p);
+    return [a * Math.sin(p), y, (c > 0 ? f : d) * c];
+  });
 
 /** Đỉnh cách mặt cạp dưới mức này (px) là đỉnh vòng cạp của khối váy lồi */
 const WAIST_EPS = 0.05;
@@ -498,19 +635,21 @@ const CONE_SNAP = [1.5, 5] as const;
  * theo cách chia tam giác, đèn cục bộ cắt bậc gắt trên đó thành răng cưa từ gấu đi lên và nháy khi người đung đưa. Chỗ chân nhô
  * hẳn ra (ngồi, bước dài) giữ pháp tuyến khối lồi.
  */
-function coneNormals(geo: THREE.BufferGeometry, yW: number, yH: number, aW: number, dW: number, spread: number) {
+function coneNormals(geo: THREE.BufferGeometry, yW: number, yH: number, aW: number, dW: number, spread: number, ahead = 0) {
   const pos = geo.attributes.position, nrm = geo.attributes.normal as THREE.BufferAttribute;
-  const span = yH - yW, s = spread / span, n = new THREE.Vector3(), h = new THREE.Vector3();
+  const span = yH - yW, n = new THREE.Vector3(), h = new THREE.Vector3();
   for (let k = 0; k < pos.count; k++) {
     const x = pos.getX(k) / U, y = -pos.getY(k) / U, z = pos.getZ(k) / U;
     const u = (y - yW) / span;
     if (u < -0.01 || u > 1.01) continue;
-    const A = aW + spread * u, D = dW + spread * u;
+    // nửa trước nở thêm `ahead` tới gấu (váy buông từ bụng phệ)
+    const front = z > 0 ? ahead : 0, s = (spread + front) / span;
+    const A = aW + spread * u, D = dW + (spread + front) * u;
     const out = (Math.hypot(x / A, z / D) - 1) * Math.min(A, D);
     const w = 1 - THREE.MathUtils.smoothstep(Math.abs(out), CONE_SNAP[0], CONE_SNAP[1]);
     if (w <= 0) continue;
     // gradient của (x/A)² + (z/D)² theo x, y, z; A, D nở tuyến tính theo y — đổi sang three (y lên)
-    n.set(x / (A * A), (x * x / (A * A * A) + z * z / (D * D * D)) * s, z / (D * D)).normalize();
+    n.set(x / (A * A), (x * x / (A * A * A)) * (spread / span) + (z * z / (D * D * D)) * s, z / (D * D)).normalize();
     h.fromBufferAttribute(nrm, k).lerp(n, w).normalize();
     nrm.setXYZ(k, h.x, h.y, h.z);
   }
@@ -531,13 +670,14 @@ export function sculptSkirt(spine: THREE.Object3D, { skirt, rig, color, ink, thi
   const angles = thighs.map(({ dir }) => Math.acos(Math.max(-1, Math.min(1, dir[1]))));
   const mean = (angles[0] + angles[1]) / 2;
   const hang = Math.max(0, Math.cos(mean));
-  const yW = -skirt.rise * h;
+  // cạp thấp hơn hông (dưới áo khoác dài): ngồi thì cạp lên dần tới mặt ghế, không xuyên ghế
+  const yW = lowWaist(-skirt.rise * h, legW / 2, hang);
   const yH = yW + skirt.length * h * hang;
-  let aW = Math.max(1, skirt.waist - inset), dW = TORSO_DEPTH * aW;
+  let aW = Math.max(1, skirt.waist - inset), dW = TORSO_DEPTH * aW, fW = dW;
   // cạp liền mặt thân áo, nhô nửa px cho khỏi đánh nhau độ sâu: không gờ ở chỗ nối
   if (body) {
     const [a, d] = profileAt(body.profile, body.depth, yW);
-    [aW, dW] = [a + 0.5, d + 0.5];
+    [aW, dW, fW] = [a + 0.5, d + 0.5, profileAt(body.profile, body.front ?? body.depth, yW)[1] + 0.5];
   }
   const lt = RIG.thigh * h;
   const covers = angles.map((a) => skirtCover(skirt, h, a, lt));
@@ -546,12 +686,11 @@ export function sculptSkirt(spine: THREE.Object3D, { skirt, rig, color, ink, thi
   const rEnd = Math.max(...tubes.map(([, rb]) => rb));
   const spread = skirtSpread(skirt, hang, aW, dW, rig.hipHalf + rEnd, rEnd);
   const ring = (u: number, y: number, p: number): Vec3 => [(aW + spread * u) * Math.sin(p), y, (dW + spread * u) * Math.cos(p)];
-  const pts: Vec3[] = [];
-  for (let i = 0; i < 48; i++) {
-    const p = (2 * Math.PI * i) / 48;
-    pts.push(ring(0, yW, p));
-    if (hang > 0.05) pts.push(ring(1, yH, p));
-  }
+  // bụng phệ dưới cạp: nửa trước theo bụng của thân áo tới chỗ bụng nhạt; ngồi thì dừng ở hông, dưới đó là lòng váy
+  const bump = bellyRings(body?.belly, h, yW, aW, dW, hang);
+  const ahead = SKIRT_BELLY.drape * bump.out * hang;
+  const pts: Vec3[] = [...halfRing(aW, dW, fW, yW), ...bump.pts];
+  if (hang > 0.05) pts.push(...halfRing(aW + spread, dW + spread, dW + spread + ahead, yH));
   thighs.forEach(({ hip, dir }, i) => {
     const reach = covers[i], [ra, rb] = tubes[i];
     const fall = skirtFall(skirt, mean, reach / lt);
@@ -575,6 +714,15 @@ export function sculptSkirt(spine: THREE.Object3D, { skirt, rig, color, ink, thi
       for (const p of legRings(leg, lr, curve ?? LIMB_CURVE, SKIRT_EASE - inset)) if (p[1] <= yH) pts.push(p);
   const [s0, s1] = LAP_SEAT.map((a) => Math.cos(a * D)), seat = Math.min(1, Math.max(0, (s0 - hang) / (s0 - s1)));
   if (legs && seat > 0) legs.forEach((leg, i) => pts.push(...lapRings(leg, covers[i], tubes[i], lr, curve ?? LIMB_CURVE, SKIRT_EASE - inset, seat)));
+  // cạp thấp hơn hông: điểm cao hơn cạp còn trong thân áo nở `SKIRT_EASE` bỏ, như vạt dài quấn
+  if (body && yW > 0) {
+    const inside = ([x, y, z]: Vec3) => {
+      if (y >= yW) return false;
+      const [a, d] = profileAt(body.profile, z > 0 ? body.front ?? body.depth : body.depth, y);
+      return Math.hypot(x / (a + SKIRT_EASE), z / (d + SKIRT_EASE)) <= 1;
+    };
+    pts.splice(0, pts.length, ...pts.filter((p) => !inside(p)));
+  }
   // bao lồi của three hỏng khi điểm trùng hay gần trùng (vòng gối của `legRings` và của lòng váy): gộp theo lưới `0,01` px
   const seen = new Set<string>();
   let geo: THREE.BufferGeometry = new ConvexGeometry(pts.filter((p) => { const k = p.map((v) => Math.round(v * 100)).join(); return !seen.has(k) && !!seen.add(k); }).map((p) => v3(p.map((v) => Math.round(v * 100) / 100) as Vec3)));
@@ -582,25 +730,78 @@ export function sculptSkirt(spine: THREE.Object3D, { skirt, rig, color, ink, thi
   geo.deleteAttribute('uv');
   geo = mergeVertices(geo);
   hullNormals(geo, (p) => Math.abs(-p.y / U - yW) < WAIST_EPS);
-  if (hang > 0.05) coneNormals(geo, yW, yH, aW, dW, spread);
-  const m = new THREE.Mesh(geo, npr({ color, stipple: 0.05, soft: 1 }));
+  if (hang > 0.05) coneNormals(geo, yW, yH, aW, dW, spread, ahead);
+  // vân vải: góc quanh nón cụt ở độ cao điểm, px mỗi radian ở giữa váy
+  const look = skirt.fabric && fabricLook(skirt.fabric, color);
+  if (look) {
+    const pos = geo.attributes.position, k = fabricScale(aW + spread / 2, dW + spread / 2, dW + spread / 2);
+    const px = Array.from({ length: pos.count }, (_, i): Vec3 => [pos.getX(i) / U, -pos.getY(i) / U, pos.getZ(i) / U]);
+    setFabric(geo, px, ([x, y, z]) => {
+      const u = Math.min(1, Math.max(0, (y - yW) / (yH - yW || 1)));
+      const p = Math.atan2(x / (aW + spread * u), z / (dW + spread * u));
+      return [Math.cos(p), Math.sin(p), y, k];
+    });
+  }
+  const m = new THREE.Mesh(geo, npr({ color, stipple: 0.05, soft: 1, ...(look && { fabric: look }) }));
   m.castShadow = true;
   group.add(m);
   const hl = new THREE.Mesh(geo, hullMaterial(0.026, ink));
   hl.userData.noShadow = true;
   group.add(hl);
-  // nếp: đường thẳng trên mặt nón cụt, chỉ khi váy buông
+  // nếp: đường thẳng trên mặt nón cụt, chỉ khi váy buông; váy ôm bụng thì nếp đi trên mặt khối
   const n = Math.round(skirt.pleats);
   const inkMat = clothLineMat(ink, color);
+  const probe = bump.pts.length ? hullProbe(geo) : undefined;
   if (n > 0 && yH - yW > 8)
     for (let i = 0; i < n; i++) {
       const p = (2 * Math.PI * (i + 0.5)) / n;
       const out = ([x, y, z]: Vec3): Vec3 => [x * 1.02, y, z * 1.02];
-      const a = out(ring(0.3, yW + (yH - yW) * 0.3, p));
-      const b = out(ring(0.9, yW + (yH - yW) * 0.9, p));
-      group.add(tubeMesh([a, b], clothLineR(rig, 0.45), inkMat));
+      const at = (u: number) => ring(u, yW + (yH - yW) * u, p);
+      const line = probe ? samples(8, (k) => out(probe(at(0.3 + 0.6 * k)))) : [out(at(0.3)), out(at(0.9))];
+      group.add(tubeMesh(line, clothLineR(rig, 0.45), inkMat));
     }
   return group;
+}
+
+/** Điểm trên mặt khối lồi `geo` theo tia ngang từ trục thân qua `p` (px, y xuống); không trúng thì trả `p` */
+function hullProbe(geo: THREE.BufferGeometry) {
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial());
+  const ray = new THREE.Raycaster(), hit: THREE.Intersection[] = [];
+  return ([x, y, z]: Vec3): Vec3 => {
+    const l = Math.hypot(x, z) || 1;
+    ray.set(v3([(x / l) * 500, y, (z / l) * 500]), new THREE.Vector3(-x / l, 0, -z / l));
+    hit.length = 0;
+    mesh.raycast(ray, hit);
+    if (!hit.length) return [x, y, z];
+    const q = hit.reduce((a, b) => (a.distance < b.distance ? a : b)).point;
+    return [q.x / U, -q.y / U, q.z / U];
+  };
+}
+
+/** Cạp ở `yW` (px dưới hông) của váy treo thân khi đùi buông `hang`: cạp thấp hơn hông thì ngồi lên dần tới mặt ghế `seat` */
+export const lowWaist = (yW: number, seat: number, hang: number) =>
+  yW > seat ? seat + (yW - seat) * Math.min(1, Math.max(0, hang)) : yW;
+
+/**
+ * Vòng nửa trước bụng phệ dưới cạp `yW` của váy `cone`: bụng `size` px ở độ cao `y` là `size · bellyAt(y)`, bề ngang theo
+ * `side` lần ấy, tính lệch so với cạp (nửa rộng `aW`, nửa sâu `dW` sau); tới chỗ bụng nhạt dưới `SKIRT_BELLY.end` phần, ngồi
+ * (`hang` về `0`) thì không quá hông. `out`: chỗ bụng nhô nhất dưới cạp, px
+ */
+function bellyRings(belly: SkirtBody['belly'], h: number, yW: number, aW: number, dW: number, hang: number) {
+  const pts: Vec3[] = [];
+  let out = 0;
+  if (!belly?.size) return { pts, out };
+  const t = RIG.torso * h, top = -BELLY.at * t;
+  const stand = top + BELLY.spread * t * Math.sqrt(-Math.log(SKIRT_BELLY.end));
+  const end = Math.min(stand, 0) + (stand - Math.min(stand, 0)) * Math.min(1, hang);
+  const b0 = bellyAt(yW, h);
+  const n = Math.ceil((end - yW) / SKIRT_BELLY.step);
+  for (let i = 1; i <= n; i++) {
+    const y = yW + ((end - yW) * i) / n, b = belly.size * bellyAt(y, h);
+    out = Math.max(out, b);
+    pts.push(...halfRing(aW + belly.side * belly.size * (bellyAt(y, h) - b0), dW, dW + b, y).filter(([, , z]) => z >= 0));
+  }
+  return { pts, out: Math.max(out, belly.size * b0) };
 }
 
 /** Lưới tấm tạp dề: số cột ngang, số hàng dọc */

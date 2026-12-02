@@ -29,6 +29,8 @@ export type Dims = Required<
     | "open"
     | "bib"
     | "lapel"
+    | "fabric"
+    | "trim"
   >
 >;
 export type P2 = [number, number];
@@ -37,10 +39,10 @@ export type P2 = [number, number];
 export type SP = [lon: number, y: number];
 
 /**
- * Màu tô của mảng: màu áo, màu nét, màu nhấn (`accent` của mảnh, bỏ trống là màu áo tối đi), màu da, màu quần (chỉ người
- * 3D) hay một mã màu cố định
+ * Màu tô của mảng: màu áo, màu nét, màu nhấn (`accent` của mảnh, bỏ trống là màu áo tối đi), màu da, màu quần, màu bo dệt
+ * gân (`garment.trim`; hai màu sau chỉ người 3D) hay một mã màu cố định
  */
-export type MarkFill = "color" | "line" | "accent" | "skin" | "trouser" | `#${string}`;
+export type MarkFill = "color" | "line" | "accent" | "skin" | "trouser" | "trim" | `#${string}`;
 
 /**
  * Một đặc điểm trên mặt khối. `pts` không `fill` là nét, `closed` thì khép vòng; có `fill` là mảng
@@ -56,6 +58,8 @@ export type Mark = {
   pts: SP[];
   closed?: boolean;
   dot?: boolean;
+  /** Mảng áo trong: người 3D vẽ vân vải `inner.fabric` */
+  inner?: true;
 };
 
 /** Mặt khối của một bộ số đã đủ, để kiểu áo đặt đặc điểm theo số đo */
@@ -122,6 +126,8 @@ interface Rib {
   lean?: number;
   /** Vạch gân trên vòng, mỗi `step` độ quanh trục cổ, nét `k` */
   ticks?: { step: number; k: number };
+  /** Màu tô, bỏ trống là màu áo; `trim` là bo dệt gân, người 3D vẽ vân gân */
+  fill?: MarkFill;
 }
 
 /**
@@ -159,6 +165,17 @@ interface GarmentStyleDef {
   lapel?: number;
   /** Mặc phanh vạt được (`garment.open`); kiểu khác bỏ qua trường ấy */
   opens?: boolean;
+  /** Áo chui cổ tròn mặc ngoài sơ mi: `inner.collar` dựng cổ sơ mi trên viền cổ (`crewInner`) */
+  crewShirt?: boolean;
+  /**
+   * Áo khoác khoá kéo mặc mở (`open`): đáy chữ V cách trục nửa khe nên mép vạt buông thẳng từ cổ, răng khoá dọc hai mép,
+   * áo trong buông tới gấu (`openParts`)
+   */
+  zip?: boolean;
+  /** Gấu bo thắt: `band` px cuối thân thu vào `pull` px mỗi bên, thân phồng trên bo gấu (`profile`); `hemBand: false` bỏ */
+  blouson?: { band: number; pull: number };
+  /** Tay áo cùng màu thân có cổ tay bo màu này (người 3D) */
+  cuff?: MarkFill;
 }
 
 /**
@@ -420,9 +437,13 @@ export const OPEN_FRONT = {
   knob: 5,
 } as const;
 
-/** Nửa khe ở đáy chữ V của áo phanh vạt; áo cài là `0` */
-export const openBreak = (g: Pick<Garment, "open">) =>
-  g.open ? Math.min(OPEN_FRONT.brk, g.open / 2) : 0;
+/** Nửa khe ở đáy chữ V của áo phanh vạt (áo khoá kéo mở: nửa khe); áo cài là `0` */
+export const openBreak = (g: Pick<Garment, "open"> & { style?: GarmentStyle }) =>
+  g.open
+    ? g.style && GARMENT_STYLES[g.style].zip
+      ? g.open / 2
+      : Math.min(OPEN_FRONT.brk, g.open / 2)
+    : 0;
 
 /**
  * Mép vạt trái người mặc (`+x`) của áo phanh vạt trên hình phẳng, `x` theo `y`: trên đáy chữ V là cạnh chữ V, dưới thì
@@ -575,15 +596,24 @@ export const INNER_COLLAR = {
   inset: 2.5,
   tie: { front: 6, closed: 0.8, point: [12.5, 13] },
   open: { front: 16, closed: 0, point: [13.5, -6] },
+  crew: { front: 6, closed: 0.8, point: [13, 7] },
 } as const;
 
 /** Cà vạt của áo trong: `inner.tie`, bỏ trống thì `suit` có, kiểu khác không */
 export const innerTie = (g: Garment): Partial<Tie> | undefined =>
   g.inner?.tie === false ? undefined : (g.inner?.tie ?? (g.style === "suit" ? {} : undefined));
 
-/** Dáng cổ sơ mi `inner.collar` theo có cà vạt hay không */
+/** Dáng cổ sơ mi `inner.collar` theo kiểu áo ngoài và có cà vạt hay không */
 export const innerCollarShape = (g: Garment) =>
-  innerTie(g) ? INNER_COLLAR.tie : INNER_COLLAR.open;
+  GARMENT_STYLES[g.style].crewShirt
+    ? INNER_COLLAR.crew
+    : innerTie(g)
+      ? INNER_COLLAR.tie
+      : INNER_COLLAR.open;
+
+/** Kiểu nhận cổ sơ mi `inner.collar`: áo khoác cổ V và áo chui cổ tròn mặc ngoài sơ mi */
+export const innerCollarOn = (g: Pick<Garment, "style" | "inner">) =>
+  !!g.inner?.collar && !!(GARMENT_STYLES[g.style].shoulderFit || GARMENT_STYLES[g.style].crewShirt);
 
 /**
  * Điểm trên viền cổ dáng `shape`, nở rộng và hạ `grow` px, ở góc `phi` quanh trục cổ (`0` giữa trước, `±180` giữa sau);
@@ -671,6 +701,7 @@ function innerMarks(s: Surface, fill?: MarkFill): Mark[] {
       fill: color,
       k: inner?.line ?? 0,
       lift: INNER_LIFT,
+      inner: true,
     });
   }
   const t = innerTie(s.g);
@@ -701,6 +732,88 @@ function innerMarks(s: Surface, fill?: MarkFill): Mark[] {
       });
   }
   return out;
+}
+
+/**
+ * Sơ mi dưới áo chui cổ tròn (`inner.collar`): mảng màu áo trong giữa viền cổ áo ngoài và miệng cổ sơ mi, cà vạt
+ * (`inner.tie`) cắt theo viền cổ áo ngoài như luồn dưới áo
+ */
+function crewInner(s: Surface): Mark[] {
+  if (!s.g.inner?.collar) return [];
+  const shirt = innerNeckOf(s);
+  const N = 96;
+  const out: Mark[] = [
+    {
+      pts: [
+        ...curve(N, (u) => s.neck(-180 + 360 * u)),
+        ...curve(N, (u) => shirt.neck(180 - 360 * u)),
+      ],
+      fill: s.g.inner.color ?? "accent",
+      k: s.g.inner.line,
+      lift: INNER_LIFT,
+      inner: true,
+    },
+  ];
+  const t = innerTie(s.g);
+  if (t) {
+    const spec = { width: 1, length: 102, line: 0, ...t };
+    const neckY = (x: number) => s.neck(Math.asin(Math.max(-1, Math.min(1, x / s.g.neck))) / D)[1];
+    const y0 = shirt.top() + shirt.g.neckFront - INNER_COLLAR.knot;
+    const poly = clip(tiePoly(s, spec, y0), ([x, y]) => neckY(x) - y);
+    if (poly.length > 2)
+      out.push({
+        pts: onPlane(s, poly),
+        fill: spec.color ?? "line",
+        k: spec.line,
+        lift: INNER_LIFT + 0.05,
+      });
+  }
+  return out;
+}
+
+/**
+ * Áo bomber: bo gấu thắt cao `hem.band` px thu vào `hem.pull` px, cổ bo dệt gân, hai túi mổ chéo từ `pocket[0]` lên
+ * `pocket[1]` (`[x, phần từ hông lên vành vai]`), bo gấu nổi `lift` px, dừng nửa px trên mép gấu (chỗ gấu cong vào); áo
+ * trong cổ tròn hạ `tee.side` px dưới mép trên khối ở nửa rộng `tee.half` px, `tee.front` px ở giữa
+ */
+export const BOMBER = {
+  hem: { band: 11, pull: 6 },
+  collar: { width: 6, stand: 5, lift: [2.6, 0.6] as [number, number], line: 0.25, lean: 0.06 },
+  pocket: [
+    [24, 0.2],
+    [29, 0.42],
+  ] as [P2, P2],
+  lift: 0.5,
+  tee: { front: 11, side: 2, half: 16 },
+} as const;
+
+/** Áo trong cổ tròn trong miệng cổ chữ V của áo khoác (`accent`, hay `inner.color`): trên cổ tròn là da */
+function teeMarks(s: Surface): Mark[] {
+  const { front, side, half } = BOMBER.tee;
+  const w = 3 * s.g.neck;
+  const yT = s.top();
+  const crew = curve(24, (u): P2 => {
+    const x = lerp(-half, half, u);
+    return [x, yT + side + (front - side) * (1 - (x / half) ** 2)];
+  });
+  const yV = yT + s.g.neckFront;
+  const bottom: P2[] = openEdge(s)
+    ? [
+        [w, yV],
+        [-w, yV],
+      ]
+    : [[0, yV]];
+  const poly = inV(s, [[-w, yT], ...crew, [w, yT], ...bottom]);
+  if (poly.length < 3) return [];
+  return [
+    {
+      pts: onPlane(s, poly),
+      fill: s.g.inner?.color ?? "accent",
+      k: 0,
+      lift: INNER_LIFT,
+      inner: true,
+    },
+  ];
 }
 
 const COLLAR_CREAM = "#f6efe4";
@@ -844,8 +957,11 @@ export const GARMENT_STYLES: Record<GarmentStyle, GarmentStyleDef> = {
       lean: 0,
       ticks: { step: 15, k: 0.56 },
     },
-    marks: (s) =>
-      hemBand(s, [around(s.yH - 13, TRIM), ...ticks(s.yH - 12, s.yH - 1, 12, TRIM_FINE)]),
+    crewShirt: true,
+    marks: (s) => [
+      ...crewInner(s),
+      ...hemBand(s, [around(s.yH - 13, TRIM), ...ticks(s.yH - 12, s.yH - 1, 12, TRIM_FINE)]),
+    ],
   },
   suit: {
     label: "Vest dựng khối",
@@ -1040,6 +1156,57 @@ export const GARMENT_STYLES: Record<GarmentStyle, GarmentStyleDef> = {
       };
     },
   },
+  bomber: {
+    label: "Áo bomber dựng khối",
+    dims: { ...TEE, ease: 14, waist: 0, fit: 0.85, hem: 6, neck: SUIT_NECK, neckFront: 12 },
+    neckline: "v",
+    shoulderFit: true,
+    opens: true,
+    zip: true,
+    blouson: BOMBER.hem,
+    cuff: "trim",
+    rib: { ...BOMBER.collar, fill: "trim" },
+    marks: (s) => {
+      const yA = s.top() + s.g.neckFront;
+      const out: Mark[] = [...teeMarks(s)];
+      if (!openEdge(s)) {
+        const pill = (x: number, y0: number, y1: number): SP[] =>
+          oval(0, (y0 + y1) / 2, x, (y1 - y0) / 2, 0, 360).map(([px, py]) => s.at(px, py));
+        out.push(
+          { pts: [s.at(0, yA), s.at(0, s.yH - 1)], ...ZIP.line },
+          { pts: pill(ZIP.half, yA - 1, yA - 1 + ZIP.slider), fill: "line", k: 0, lift: ZIP.lift },
+          {
+            pts: pill(ZIP.tabHalf, yA + ZIP.slider - 2, yA + ZIP.slider - 2 + ZIP.tab),
+            fill: "line",
+            k: 0,
+            lift: ZIP.lift + 0.05,
+          },
+        );
+      }
+      const [p0, p1] = BOMBER.pocket;
+      out.push(
+        ...SIDES.map((d) => ({
+          pts: [s.at(d * p0[0], s.t(p0[1])), s.at(d * p1[0], s.t(p1[1]))],
+          ...TRIM,
+        })),
+      );
+      if (s.g.hemBand !== false) {
+        const y0 = s.yH - BOMBER.hem.band;
+        out.push({
+          pts: [
+            [-180, y0],
+            [180, y0],
+            [180, s.yH - 0.5],
+            [-180, s.yH - 0.5],
+          ],
+          fill: "trim",
+          k: 0,
+          lift: BOMBER.lift,
+        });
+      }
+      return out;
+    },
+  },
   bowShirt: {
     label: "Sơ mi cổ nơ dựng khối",
     dims: { ...TEE, ease: 8, waist: 5, hem: 3, neck: 17, neckFront: 17 },
@@ -1196,7 +1363,11 @@ export type Rig = Pick<
  * Mặt cắt dọc của khối: nửa rộng `a` theo `y` (toạ độ nhóm thân, gốc ở hông), từ khớp cổ vát xuống
  * vành vai, bo góc, thon và thắt eo xuống gấu, bo góc gấu; `belly` nở hai bên quanh bụng
  */
-export function profile(g: Dims & { belly?: number; bellySide?: number }, rig: Rig, inset: number) {
+export function profile(
+  g: Dims & { belly?: number; bellySide?: number; style?: GarmentStyle; hemBand?: boolean },
+  rig: Rig,
+  inset: number,
+) {
   const torso = RIG.torso * rig.height;
   const yC = -(torso + RIG.neck * rig.height) - g.rise;
   const yS = -torso + rig.shoulderDrop;
@@ -1225,13 +1396,21 @@ export function profile(g: Dims & { belly?: number; bellySide?: number }, rig: R
     }
   };
   arc(A, P1, B, 12);
-  for (let i = 1; i <= 16; i++)
-    pts.push([B[0] + ((C[0] - B[0]) * i) / 16, B[1] + ((C[1] - B[1]) * i) / 16]);
+  const bl = g.style && g.hemBand !== false ? GARMENT_STYLES[g.style].blouson : undefined;
+  // bo gấu thắt cần hàng dày quanh chỗ thắt
+  const side = bl ? 48 : 16;
+  for (let i = 1; i <= side; i++)
+    pts.push([B[0] + ((C[0] - B[0]) * i) / side, B[1] + ((C[1] - B[1]) * i) / side]);
   const hemFrom = pts.length;
   arc(C, P3, E, 8);
   // Eo: dưới vành vai co vào theo một vòm, sâu nhất giữa vành vai và gấu
   for (const p of pts)
     if (p[1] > yR) p[0] -= g.waist * Math.sin((Math.PI * (p[1] - yR)) / (yH - yR));
+  if (bl)
+    for (const p of pts) {
+      const u = Math.max(0, Math.min(1, (p[1] - (yH - bl.band - 3)) / 3));
+      p[0] -= bl.pull * u * u * (3 - 2 * u);
+    }
   if (g.belly)
     for (const p of pts) p[0] += (g.bellySide ?? BELLY.side) * g.belly * bellyAt(p[1], rig.height);
   // Nhánh trên, từ khớp cổ tới chỗ rộng nhất: nửa rộng tăng dần, tra ngược được ra `y`
@@ -1251,11 +1430,21 @@ export function profile(g: Dims & { belly?: number; bellySide?: number }, rig: R
 /** Gấu thấp hơn hông chưa tới bấy nhiêu px thì nửa trước người ngồi không trải vạt lên đùi mà bo vào chỗ gập (`lapFold`) */
 export const LAP_FLAP = 20;
 
-/** Vạt áo của người ngồi (`lapFold`), px hệ thân, y xuống: mặt ghế; `fold` là chỗ gập và hướng đùi `[y, z]` */
+/**
+ * Vạt áo của người ngồi (`lapFold`), px hệ thân, y xuống: mặt ghế; `fold` là chỗ gập và hướng đùi `[y, z]`; `open`: áo
+ * vạt mở, nửa trước không trải lên đùi dù gấu dài
+ */
 export interface Lap {
   seat: number;
   fold?: { top: number; dir: P2 };
+  open?: boolean;
 }
+
+/** Áo mở vạt trước (`open` của áo khoác phanh vạt, `wrap.open` của áo khoác vạt mở) */
+export const opensFront = (raw: Partial<Garment> | undefined) => {
+  const g = garmentOf(raw);
+  return !!g.open || (g.style === "wrap" && !!g.wrap?.open);
+};
 
 /**
  * Thân áo người ngồi (`profile` / `depth` của khối, hệ thân px, y xuống, z ra trước ngực): dưới `fold.top`, gấu thấp hơn
@@ -1268,7 +1457,7 @@ export interface Lap {
 export function lapFold(
   pr: readonly P2[],
   depth: readonly number[],
-  { seat, fold }: Lap,
+  { seat, fold, open }: Lap,
   front: readonly number[] = depth,
 ) {
   /** Hàng đầu tiên của `pr` không cao hơn `y` */
@@ -1293,7 +1482,7 @@ export function lapFold(
   const l = Math.hypot(...fold.dir) || 1;
   const [dy, dz] = [fold.dir[0] / l, fold.dir[1] / l];
   const slope = dz > 0.1 ? dy / dz : 0;
-  const flap = pr[pr.length - 1][1] >= LAP_FLAP;
+  const flap = !open && pr[pr.length - 1][1] >= LAP_FLAP;
   // vạt không hẹp lại dọc đùi: góc bo của gấu hẹp dần mà vạt dài thêm thì các vành cắt nhau, dải lật úp lòi vỏ viền
   const wide: number[] = [];
   pr.forEach(([pa, py], i) => wide.push(Math.max(wide[i - 1] ?? 0, py > top ? pa : 0)));

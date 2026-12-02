@@ -23,6 +23,24 @@ const piece = z.object({
   accent: z.string().optional(),
 });
 
+/** Nơi dồn bạc của tóc muối tiêu: `sides` thái dương, mai, gáy; `even` rải đều; `front` mảng trước trán */
+export const HAIR_GREY_AT = ["sides", "even", "front"] as const;
+
+/**
+ * Bề mặt tóc dựng khối: vân sợi, sợi bạc. Bỏ trống lấy `HAIR_LOOK` (`hairLook`).
+ * docs/12-trang-phuc-3d.md#bề-mặt-tóc
+ */
+const HAIR_LOOK_FIELDS = {
+  /** Độ đậm vân sợi, `0` tắt */
+  strands: z.number().min(0).max(1).optional(),
+  /** Tỉ lệ sợi bạc: `0` không có, `1` gần bạc hết */
+  grey: z.number().min(0).max(1).optional(),
+  /** Màu sợi bạc */
+  greyColor: z.string().optional(),
+  /** Nơi dồn bạc */
+  greyAt: z.enum(HAIR_GREY_AT).optional(),
+};
+
 /**
  * Tóc dựng khối: mảng tóc là một vỏ ôm sọ đơn vị, chân tóc là vĩ độ theo kinh độ, độ.
  * Kinh độ 0 là giữa mặt, dương về `+x`. docs/12-trang-phuc-3d.md#tóc-dựng-khối
@@ -48,6 +66,9 @@ export const SCULPT_STYLE_NAMES = [
   "quiff",
   "anime",
 ] as const;
+
+/** Bên có tóc con rủ quanh mặt: `both` hai bên, `right` bên phải người (`−x`), `left` bên trái */
+export const WISP_SIDES = ["both", "right", "left"] as const;
 
 export const SculptSchema = z.object({
   /**
@@ -114,6 +135,18 @@ export const SculptSchema = z.object({
   accentTo: z.number().default(0.45),
   /** Màu phụ: từ kinh độ này ra sau gáy, hai bên đối xứng */
   accentFrom: z.number().default(70),
+  /** Số lọn tóc con rủ quanh mặt mỗi bên; `0` là không có. docs/12-trang-phuc-3d.md#tóc-con-quanh-mặt */
+  wisps: z.number().int().min(0).max(5).default(0),
+  /** Tóc con: bên nào */
+  wispSide: z.enum(WISP_SIDES).default("both"),
+  /** Tóc con: kinh độ chân lọn trước nhất, độ từ giữa mặt; lọn sau lùi dần về tai */
+  wispAt: z.number().min(20).max(85).default(72),
+  /** Tóc con: ngọn rủ tới bấy nhiêu lần bán kính dưới tâm đầu */
+  wispLength: z.number().min(0).max(1.4).default(0.8),
+  /** Tóc con: ngọn cong vào má, `0` rủ thẳng, `1` cong nhiều */
+  wispCurl: z.number().min(0).max(1).default(0.4),
+  /** Tóc con: nửa bề rộng chân lọn, lần bán kính sọ */
+  wispWidth: z.number().min(0.02).max(0.2).default(0.06),
 });
 
 /**
@@ -275,6 +308,7 @@ export const GARMENT_STYLE_NAMES = [
   "blazer",
   "cardigan",
   "jumper",
+  "bomber",
   "bowShirt",
   "squareNeck",
   "wrap",
@@ -476,7 +510,36 @@ export const TieSchema = z.object({
   line: z.number().min(0).default(0),
 });
 
-/** Áo trong lộ ở miệng cổ chữ V của `blazer`, `cardigan`, `jumper`, `suit`. docs/12-trang-phuc-3d.md#áo-trong-và-cà-vạt */
+export const FABRIC_KINDS = ["floral", "cable", "rib"] as const;
+
+/**
+ * Vân vải người 3D vẽ bằng shader trên mặt vải (thân áo, tay áo cùng màu, áo trong, váy): hoa nhí, thừng vặn, gân dọc. Bám
+ * bề mặt, nhận cùng dải sáng tối; nhỏ dưới vài điểm ảnh thì nhạt về màu trung bình. docs/12-trang-phuc-3d.md#vân-vải
+ */
+export const FabricSchema = z.object({
+  /** `floral` hoa nhí rải ngẫu nhiên, `cable` dải thừng vặn dọc thân, `rib` gân dọc */
+  kind: z.enum(FABRIC_KINDS),
+  /** `floral`: màu hoa; `cable`, `rib` sáng tối theo màu vải, bỏ qua */
+  color: z.string().default("#f3dcd4"),
+  /** `floral`: màu lá, nhuỵ; bỏ trống là màu hoa pha nửa về màu vải */
+  color2: z.string().optional(),
+  /** `floral`: cạnh ô một bông (mặc định 6); `cable`: bề ngang một dải thừng (8); `rib`: khoảng cách hai gân (3); px */
+  size: z.number().positive().optional(),
+  /** `floral`: phần ô có hoa, `0..1` */
+  density: z.number().min(0).max(1).default(0.7),
+  /** `cable`, `rib`: độ đậm sáng tối của vân, `0..1` */
+  strength: z.number().min(0).max(1).default(0.3),
+  /** `cable`: tâm từng dải thừng cách đường giữa bấy nhiêu px dọc mặt vải, lật qua trục, cả trước và sau */
+  cables: z.array(z.number().min(0)).default([20, 33]),
+  /** `cable`: một vòng vặn dài bấy nhiêu px; bỏ trống là `1.6 · size` */
+  twist: z.number().positive().optional(),
+  /** `cable`: gân dọc giữa các dải thừng, khoảng cách px; `0` là không có */
+  rib: z.number().min(0).default(0),
+  /** Tay áo cùng màu thân cũng mang vân; `false` chỉ thân */
+  sleeve: z.boolean().default(true),
+});
+
+/** Áo trong lộ ở miệng cổ chữ V của `blazer`, `cardigan`, `jumper`, `suit`, cổ sơ mi dưới `sweater`. docs/12-trang-phuc-3d.md#áo-trong-và-cà-vạt */
 export const InnerSchema = z.object({
   /** Màu áo trong; bỏ trống là `accent` (blazer, cardigan, jumper) hay không có (suit) */
   color: MarkFillSchema.optional(),
@@ -484,8 +547,10 @@ export const InnerSchema = z.object({
   line: z.number().min(0).default(0),
   /** Cà vạt; `false` bỏ cà vạt của `suit` */
   tie: z.union([z.literal(false), TieSchema]).optional(),
-  /** Cổ sơ mi nổi khối ôm chân cổ, hai lá cổ nhọn luồn dưới ve; nút cà vạt nằm giữa hai mũi cổ. Chỉ người 3D */
+  /** Cổ sơ mi nổi khối ôm chân cổ, hai lá cổ nhọn luồn dưới ve (`sweater`: trên bo cổ); nút cà vạt giữa hai mũi cổ. Chỉ người 3D */
   collar: z.boolean().optional(),
+  /** Vân vải của áo trong (cả áo trong của áo khoác vạt mở); chỉ người 3D */
+  fabric: FabricSchema.optional(),
 });
 
 /** Khăn vắt vai của người 3D (`pieces.neck.drape`): dải phẳng vắt qua một vai, khối cứng bám thân. docs/12-trang-phuc-3d.md#khăn-vắt-vai */
@@ -588,7 +653,7 @@ export const BibSchema = z.object({
 });
 
 export const GarmentSchema = z.object({
-  /** Kiểu áo trong `GARMENT_STYLES`: `bare` ngực trần, `tshirt` áo phông cổ tròn, `shirt` sơ mi, `polo`, `sweater` áo len, `suit` vest, `hoodie`, `blouse` cổ lá sen, `jumper` áo khoác khoá kéo cổ bẻ, `wrap` cổ chéo */
+  /** Kiểu áo trong `GARMENT_STYLES`: `bare` ngực trần, `tshirt` áo phông cổ tròn, `shirt` sơ mi, `polo`, `sweater` áo len, `suit` vest, `hoodie`, `blouse` cổ lá sen, `jumper` áo khoác khoá kéo cổ bẻ, `bomber`, `wrap` cổ chéo */
   style: z.enum(GARMENT_STYLE_NAMES).default("tshirt"),
   /** Vải rộng hơn thân bấy nhiêu, mỗi bên */
   ease: z.number().optional(),
@@ -625,7 +690,7 @@ export const GarmentSchema = z.object({
   panels: z.array(PanelSchema).optional(),
   /** Áo trong và cà vạt ở miệng cổ chữ V của `blazer`, `cardigan`, `jumper`, `suit`; áo phanh vạt (`open`) thì cả khe giữa hai vạt */
   inner: InnerSchema.optional(),
-  /** Áo khoác phanh vạt (`suit`, `blazer`): khe giữa hai mép vạt ở gấu rộng bấy nhiêu px, áo trong lộ từ cổ tới gấu; kiểu khác bỏ qua. docs/12-trang-phuc-3d.md#áo-khoác-phanh-vạt */
+  /** Áo khoác phanh vạt (`suit`, `blazer`; `bomber` mở khoá kéo): khe giữa hai mép vạt ở gấu rộng bấy nhiêu px, áo trong lộ từ cổ tới gấu; kiểu khác bỏ qua. docs/12-trang-phuc-3d.md#áo-khoác-phanh-vạt */
   open: z.number().positive().optional(),
   /** Yếm mặc ngoài thân áo; chỉ người 3D. docs/12-trang-phuc-3d.md#yếm */
   bib: BibSchema.optional(),
@@ -643,6 +708,10 @@ export const GarmentSchema = z.object({
   bellySide: z.number().min(0).optional(),
   /** Ngực nở: nửa trước phồng thêm nhiều nhất bấy nhiêu px ở ngang ngực, liền một khối; chỉ người 3D. docs/12-trang-phuc-3d.md#ngực-nở */
   bust: z.number().min(0).optional(),
+  /** Vân vải của thân áo (và tay áo cùng màu); chỉ người 3D. docs/12-trang-phuc-3d.md#vân-vải */
+  fabric: FabricSchema.optional(),
+  /** Màu bo dệt gân (cổ, cổ tay, gấu) của `bomber`; bỏ trống là màu áo tối đi. docs/12-trang-phuc-3d.md#áo-bomber */
+  trim: z.string().optional(),
 });
 
 /**
@@ -700,6 +769,8 @@ export const SkirtSchema = z.object({
   wrap: WrapHemSchema.optional(),
   /** Kiểu `apron`: tấm, dây cạp, nơ; kiểu khác bỏ qua */
   apron: ApronSchema.optional(),
+  /** Vân vải của váy `cone`; chỉ người 3D. docs/12-trang-phuc-3d.md#vân-vải */
+  fabric: FabricSchema.optional(),
 });
 
 /**
@@ -759,6 +830,8 @@ export const SocketPieceSchema = piece.extend({
   garment: GarmentSchema.optional(),
   palette: PiecePaletteSchema.optional(),
   skirt: SkirtSchema.optional(),
+  sculpt: SculptSchema.optional(),
+  ...HAIR_LOOK_FIELDS,
 });
 
 /** Một vật thay được: config ở từng socket nó cắm được. Mỗi lúc chỉ một socket giữ nó. */
@@ -938,6 +1011,7 @@ export const CharacterSchema = z.object({
         .extend({
           src: z.enum(["none", "sculpt"]).default("none"),
           sculpt: SculptSchema.optional(),
+          ...HAIR_LOOK_FIELDS,
         })
         .prefault({}),
       /** Mũ; `sculpt` là mũ dựng khối của người 3D, số đo ở `hat` */
@@ -1004,6 +1078,7 @@ export type Badge = z.infer<typeof BadgeSchema>;
 export type Panel = z.infer<typeof PanelSchema>;
 export type Bib = z.infer<typeof BibSchema>;
 export type Pattern = z.infer<typeof PatternSchema>;
+export type Fabric = z.infer<typeof FabricSchema>;
 export type Inner = z.infer<typeof InnerSchema>;
 export type Tie = z.infer<typeof TieSchema>;
 export type Obi = z.infer<typeof ObiSchema>;

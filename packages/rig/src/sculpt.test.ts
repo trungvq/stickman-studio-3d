@@ -3,6 +3,7 @@ import { parseCharacter, SculptSchema, type Sculpt } from './core/schema';
 import { rootLat, SCULPT_PRESETS, SCULPT_STYLES } from './core/sculpt';
 import { sculptMesh } from './sculpt';
 import { fromCharacter, type CharacterJson } from './stickman';
+import { freeze } from './crowd';
 
 /** Đổi mọi số của một trường; trường chữ hay cờ thì bỏ hẳn */
 const nudge = (v: unknown): unknown => (typeof v === 'number' ? v * 1.5 + 0.1 : Array.isArray(v) ? v.map(nudge) : undefined);
@@ -38,8 +39,8 @@ describe('tóc anime', () => {
 
 describe('lọn dẹt', () => {
   it('đổi dấu `part` thì lọn lật gương', () => {
-    for (const k of ['neat', 'quiff', 'slick'] as const) {
-      const s = SCULPT_PRESETS[k].sculpt;
+    for (const k of ['neat', 'quiff', 'slick', 'bunWisps'] as const) {
+      const s = { ...SCULPT_PRESETS[k].sculpt, wisps: 2 };
       const mirror = sculptMesh({ ...s, part: -s.part }).spikes.flat();
       const far = sculptMesh(s)
         .spikes.flat()
@@ -47,7 +48,7 @@ describe('lọn dẹt', () => {
         .map(([x, y, z]) => Math.min(...mirror.map(([u, v, w]) => Math.hypot(x + u, y - v, z - w))));
       expect(Math.max(...far)).toBeLessThan(1e-9);
     }
-  });
+  }, 30_000);
 });
 
 describe('tóc gai', () => {
@@ -100,6 +101,12 @@ describe('trường JSON của tóc', () => {
     ['recedeAt', { ...P.slick.sculpt, recede: 12 }, 55],
     ['accentTo', P.baldLight.sculpt, 0.3],
     ['accentFrom', P.baldLight.sculpt, 40],
+    ['wisps', P.bun.sculpt, 2],
+    ['wispSide', P.bunWisps.sculpt, 'right' as never],
+    ['wispAt', P.bunWisps.sculpt, 60],
+    ['wispLength', P.bunWisps.sculpt, 1.1],
+    ['wispCurl', P.bunWisps.sculpt, 0.9],
+    ['wispWidth', P.bunWisps.sculpt, 0.1],
   ];
   for (const [key, s, v] of cases)
     it(`đọc \`${key}\``, () => {
@@ -151,6 +158,50 @@ describe('hói chữ M (`recede`) với mọi kiểu', () => {
   }, 30_000);
 });
 
+describe('tóc con quanh mặt', () => {
+  const s = SCULPT_PRESETS.bunWisps.sculpt;
+  const extra = (sculpt: Partial<Sculpt>) => {
+    const base = new Set(sculptMesh({ ...sculpt, wisps: 0 }).spikes.map((t) => JSON.stringify(t)));
+    return sculptMesh(sculpt).spikes.filter((t) => !base.has(JSON.stringify(t))).flat();
+  };
+  it('rủ xuống quanh má, cách da, theo bên đã chọn', () => {
+    const all = extra(s);
+    expect(all.length).toBeGreaterThan(0);
+    expect(Math.min(...all.map(([, y]) => y))).toBeLessThan(-0.6);
+    // dưới chân tóc thái dương lọn nằm ngoài sọ
+    for (const p of all.filter(([, y]) => y < 0.1)) expect(Math.hypot(...p)).toBeGreaterThan(1);
+    expect(extra({ ...s, wispSide: 'right' }).every(([x]) => x < 0.05)).toBe(true);
+    expect(extra({ ...s, wispSide: 'left' }).every(([x]) => x > -0.05)).toBe(true);
+  });
+  it('bên ngôi lọn lùi về tai và ngắn hơn bên mái; ngôi giữa thì hai bên như nhau', () => {
+    const tip = (sculpt: Partial<Sculpt>, side: number) => {
+      const pts = extra({ ...sculpt, wisps: 1 }).filter(([x]) => Math.sign(x) === side);
+      return { y: Math.min(...pts.map(([, y]) => y)), front: Math.max(...pts.map(([, , z]) => z)) };
+    };
+    const lean = Math.sign(s.part);
+    expect(tip(s, lean).y).toBeGreaterThan(tip(s, -lean).y + 0.05);
+    expect(tip(s, lean).front).toBeLessThan(tip(s, -lean).front);
+    const mid = { ...s, part: 0 };
+    expect(tip(mid, 1).y).toBeCloseTo(tip(mid, -1).y, 1);
+  });
+  it('`fall` chỉ đúng tam giác tóc con', () => {
+    const m = sculptMesh(s);
+    const [a, b] = m.fall!;
+    expect(b - a).toBe(extra(s).length / 3);
+    expect(sculptMesh({ ...s, wisps: 0 }).fall).toBeUndefined();
+  });
+  it('không lấn vào tai', () => {
+    // tai ở kinh độ quanh ±95, vĩ độ quanh −11
+    const near = extra({ ...s, wisps: 5, wispAt: 85 }).filter(([x, y, z]) => Math.abs(y + 0.2) < 0.15 && Math.abs(Math.atan2(Math.abs(x), z) * 180 / Math.PI - 95) < 4);
+    expect(near).toEqual([]);
+  });
+  it('vật tóc trong `items` giữ `sculpt`', () => {
+    const r = parseCharacter({ name: 'toc', pieces: { hair: { src: 'sculpt' } }, items: { buoi: { hair: { src: 'sculpt', sculpt: { style: 'bun', ahoge: 0, wisps: 2 } } } } });
+    expect(r.success).toBe(true);
+    expect(r.data!.items.buoi.hair?.sculpt).toMatchObject({ style: 'bun', ahoge: 0, wisps: 2 });
+  });
+});
+
 describe('tóc rủ', () => {
   it('đầu `human`: mặt rủ sau gáy buông thẳng, không kéo vào cổ', () => {
     for (const k of ['shoulder', 'center', 'bob', 'longSide'] as const) {
@@ -176,5 +227,65 @@ describe('tóc rủ', () => {
     expect(m.hangTone).toHaveLength(m.hang.length);
     expect(m.hangTone!.some(Boolean)).toBe(true);
     expect(sculptMesh(SCULPT_PRESETS.longSide.sculpt).hangTone).toBeUndefined();
+  });
+});
+
+describe('bề mặt tóc', () => {
+  const styles = Object.keys(SCULPT_STYLES) as Sculpt['style'][];
+  const presetOf = (style: Sculpt['style']): Partial<Sculpt> => Object.values(SCULPT_PRESETS).map((p): Partial<Sculpt> => p.sculpt).find((p) => p.style === style) ?? { style };
+  it('vân từng đỉnh song song với tam giác, mọi số hữu hạn', () => {
+    for (const style of styles)
+      for (const sculpt of [presetOf(style), { ...presetOf(style), length: 1.3, ahoge: 2, wisps: 2 }]) {
+        const m = sculptMesh(sculpt);
+        for (const k of ['shell', 'spikes', 'hang'] as const) {
+          expect(m.flow[k].length, `${style} ${k}`).toBe(m[k].length);
+          expect(m.flow[k].every((t) => t.length === 3 && t.every((f) => f.length === 6 && f.every(Number.isFinite))), `${style} ${k}`).toBe(true);
+        }
+      }
+  });
+  it('tóc rủ: sợi đi liền từ vỏ xuống mặt rủ', () => {
+    const m = sculptMesh(SCULPT_PRESETS.longSide.sculpt);
+    const along = m.flow.hang.flat().map((f) => f[4]);
+    expect(Math.max(...along)).toBeLessThanOrEqual(0.5 + 1e-9);
+    expect(Math.min(...along)).toBeGreaterThanOrEqual(0);
+  });
+  const hairOf = (hair: Record<string, unknown>) => {
+    const r = parseCharacter({ name: 'toc', head: { form: 'human' }, pieces: { hair: { src: 'sculpt', color: '#2A221E', sculpt: SCULPT_PRESETS.neat.sculpt, ...hair } } });
+    expect(r.success).toBe(true);
+    const meshes: { geometry: { attributes: Record<string, unknown> }; material: { defines?: Record<string, string> } }[] = [];
+    fromCharacter(r.data as unknown as CharacterJson).head.traverse((o) => o.userData.hair && o.userData.hair !== 'hat' && meshes.push(o as unknown as (typeof meshes)[number]));
+    return meshes;
+  };
+  it('mặc định có vân sợi: lưới mang `hairFlow`, `hairGrey`, vật liệu `HAIR`', () => {
+    const m = hairOf({});
+    expect(m.length).toBeGreaterThan(0);
+    for (const x of m) {
+      expect(x.geometry.attributes.hairFlow).toBeDefined();
+      expect(x.geometry.attributes.hairGrey).toBeDefined();
+      expect(x.material.defines?.HAIR).toBeDefined();
+    }
+  });
+  it('tắt vân sợi và sợi bạc thì tóc là vỏ trơn một màu', () => {
+    for (const x of hairOf({ strands: 0, grey: 0 })) {
+      expect(x.geometry.attributes.hairFlow).toBeUndefined();
+      expect(x.material.defines?.HAIR).toBeUndefined();
+    }
+  });
+  it('người nền đóng băng giữ vân tóc', () => {
+    const r = parseCharacter({ name: 'toc', head: { form: 'human' }, pieces: { hair: { src: 'sculpt', color: '#2A221E', grey: 0.4, sculpt: SCULPT_PRESETS.bun.sculpt } } });
+    const g = freeze(fromCharacter(r.data as unknown as CharacterJson));
+    const hair = g.children.filter((m) => ((m as unknown as { material: { defines?: Record<string, string> } }).material.defines ?? {}).HAIR !== undefined);
+    expect(hair.length).toBeGreaterThan(0);
+    for (const m of hair) expect((m as unknown as { geometry: { attributes: Record<string, unknown> } }).geometry.attributes.hairGrey).toBeDefined();
+  });
+  it('sợi bạc và màu phụ cũ cùng dựng được', () => {
+    expect(hairOf({ grey: 0.5, greyColor: '#B9B6B1', greyAt: 'front', accent: '#9A958F' }).every((x) => x.material.defines?.USE_TINT !== undefined)).toBe(true);
+  });
+  it('trường bề mặt tóc qua zod ở cả `pieces.hair` lẫn vật `items`', () => {
+    const r = parseCharacter({ name: 'toc', pieces: { hair: { src: 'sculpt', grey: 0.3, greyAt: 'even', strands: 0 } }, items: { bac: { hair: { src: 'sculpt', grey: 0.8, greyColor: '#CCCCCC' } } } });
+    expect(r.success).toBe(true);
+    expect(r.data!.pieces.hair).toMatchObject({ grey: 0.3, greyAt: 'even', strands: 0 });
+    expect(r.data!.items.bac.hair).toMatchObject({ grey: 0.8, greyColor: '#CCCCCC' });
+    expect(parseCharacter({ name: 'toc', pieces: { hair: { src: 'sculpt', grey: 2 } } }).success).toBe(false);
   });
 });

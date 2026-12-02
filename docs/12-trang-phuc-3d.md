@@ -44,7 +44,13 @@ ba. `hairline` ở `core/sculpt.ts`; người 3D dựng lưới bằng `sculptMe
 | `ahoge` | 0 | Số [lọn vểnh](#lọn-vểnh) trên đỉnh; `0` là không có |
 | `ahogeLength` / `ahogeHeading` / `ahogeBend` | 0.5 / 0 / 120 | Lọn vểnh: dài (lần bán kính), hướng cong (`0` ra trước mặt, `90` về `+x`), ngọn ngả khỏi phương dựng đứng bấy nhiêu độ |
 | `recede` / `recedeAt` | 0 / 40 | [Hói chữ M](#hói-chữ-m): chân tóc hai bên trán lùi lên bấy nhiêu độ, sâu nhất ở kinh độ `±recedeAt` |
-| `accentTo` / `accentFrom` | 0.45 / 70 | [Màu phụ](#màu-phụ) `pieces.hair.accent`: phủ từ chân tóc lên bấy nhiêu phần chiều cao vỏ, từ kinh độ `±accentFrom` ra sau |
+| `accentTo` / `accentFrom` | 0.45 / 70 | [Màu phụ](#màu-phụ) `pieces.hair.accent` (tóc nhuộm hai màu): phủ từ chân tóc lên bấy nhiêu phần chiều cao vỏ, từ kinh độ `±accentFrom` ra sau |
+| `wisps` | 0 | Số lọn [tóc con](#tóc-con-quanh-mặt) rủ quanh mặt mỗi bên, `0…5`; `0` là không có |
+| `wispSide` | `both` | Tóc con: `both` hai bên, `right` bên phải người (`−x`), `left` bên trái |
+| `wispAt` | 72 | Tóc con: kinh độ chân lọn trước nhất, `20…85`; lọn sau lùi dần về tai |
+| `wispLength` | 0.8 | Tóc con: ngọn rủ tới bấy nhiêu lần bán kính dưới tâm đầu, `0…1.4` |
+| `wispCurl` | 0.4 | Tóc con: ngọn cong vào má, `0` rủ thẳng, `1` cong nhiều |
+| `wispWidth` | 0.06 | Tóc con: nửa bề rộng chân lọn, lần bán kính, `0.02…0.2` |
 
 Mặc định là tóc ngắn rẽ ngôi lệch của nam. `SCULPT_PRESETS` là bộ số mẫu — `short`
 (tóc nam ngắn), `buzz` (đầu đinh, `style: "buzz"`), `crop` (tròn ngắn, `style: "crop"`), `quiff` (mái dựng vuốt ngược, `style: "quiff"`), `spiky` (rối gai, `style: "spiky"`), `neat` (rẽ ngôi chải gọn,
@@ -70,11 +76,12 @@ Các mẫu dưới đây ghép từ kiểu sẵn có và trường chung, không
 | `ponyHalf` | Nửa buộc đuôi ngựa | `pony`, `tie` 62, `tail` 0.8, `length` 1.4 |
 | `ponySide` | Đuôi ngựa lệch | `pony`, `tie` 28, `tieLon` −150, `tail` 1.25 |
 | `bunLow` | Búi thấp | `bun`, `tie` 8, `knotSize` 1.4 |
+| `bunWisps` | Búi thấp tóc con | `bun`, `tie` 8, `knotSize` 1.3, `wisps` 2 — [tóc con](#tóc-con-quanh-mặt) |
 
 `HAIR_COLORS` là bảng màu tóc mẫu cho `pieces.hair.color`: `black`, `darkBrown`, `brown`,
-`chestnut`, `auburn`, `ginger`, `blonde`, `platinum`, `grey`, `white`, và `saltPepper` (muối tiêu:
-nền xám đen, `accent` xám nhạt phủ hai bên và sau gáy theo [màu phụ](#màu-phụ); tóc dài thì cả mặt rủ
-bạc).
+`chestnut`, `auburn`, `ginger`, `blonde`, `platinum`, ba sắc xám đều `ash` (xám tro), `grey`, `silver` (bạc), `white`,
+và bốn mẫu có [sợi bạc](#sợi-bạc-muối-tiêu) (`grey`, `greyColor`): `touchGrey` (đen điểm bạc), `saltPepperDark` (muối
+tiêu đậm), `saltPepper`, `saltPepperLight` (muối tiêu nhạt). Áp mẫu là thay `color`, `grey`, `greyColor`.
 
 - Mép vỏ ở chân tóc là một **vách** từ da lên tới vỏ, nên mép có bề dày bằng độ nổi của
   vỏ ở hàng đầu.
@@ -433,9 +440,75 @@ dưới chân tóc chứ không lơ lửng.
 
 Vuốt ngược hói chữ M: mẫu `slick` cộng `recede` 16, hạ `front` còn 54 cho mũi giữa trán rõ hơn.
 
+### Tóc con quanh mặt
+
+`wisps` > 0 mọc bấy nhiêu **lọn tóc con** mỗi bên mặt (bên chọn bằng `wispSide`), trên mọi kiểu tóc: búi, đuôi ngựa
+có vài sợi rủ trước tai, tóc dài có lọn ôm má. `wispRings` ra lưới; người 3D dựng như lọn gai (cùng lưới, cùng vân sợi).
+
+- Chân lọn thứ nhất ở kinh độ `±wispAt`, mỗi lọn sau lùi 6° về tai, không quá 84° (tai ở quanh 95°). Chân nằm dưới vỏ
+  8° trên chân tóc nên lọn chui ra từ mép tóc.
+- Lọn **rủ theo trọng lực trong hệ đầu**: trên xích đạo ôm sọ cách một khe, dưới đó buông dọc ở bề ngang của chân, nên
+  nhìn thẳng là nét dọc bên má chứ không bám theo cằm; ngọn tới `wispLength` dưới tâm đầu. Khe giữa lọn và da phồng ở
+  quãng giữa, `wispCurl` kéo ngọn về phía trước mặt và sát vào má. Lọn gợn nhẹ, so le dài ngắn theo băm cố định.
+- Bản dẹt, dày gần nửa bề rộng, thon nhọn ở ngọn. Lọn quay theo đầu như mọi khối tóc: lắc, gật, quay đầu không xuyên má.
+  Lọn đè lên càng kính.
+- Tóc con lật theo `part`: bên ngôi lọn lùi 6° về tai và ngắn còn 0.8, bên mái giữ đúng số đã khai; độ lệch đủ khi ngôi
+  lệch từ 15°, ngôi giữa thì hai bên đối xứng. `wispSide` `left` / `right` vẫn chọn bên tuyệt đối.
+- Trên đầu `human`, phần lọn dưới xích đạo dời theo mặt đầu như lọn nhưng không thu vào theo bề ngang hơn mặt rủ
+  (`hangHair`): vẫn ôm má, đi ra trước theo quai hàm, mà ngọn lọn dài không bị cằm kéo móc vào dưới cằm. `sculptMesh`
+  trả quãng tam giác tóc con ở `fall`.
+
+### Bề mặt tóc
+
+Mọi kiểu tóc dựng khối có **vân sợi** vẽ thẳng trên khối (không texture ảnh), cộng **sợi bạc** khi khai `grey`. Các
+trường nằm ở `pieces.hair` (và ở mảnh `hair` của `items`), cạnh `color`; bỏ trống lấy `HAIR_LOOK`:
+
+```json
+"hair": { "src": "sculpt", "color": "#33302E", "grey": 0.5, "greyColor": "#9E9B97", "sculpt": { "style": "neat" } }
+```
+
+| Trường | Mặc định | Nghĩa |
+|---|---:|---|
+| `strands` | 0.5 | Độ đậm vân sợi, `0…1`; `0` tắt |
+| `grey` | 0 | Tỉ lệ [bạc](#sợi-bạc-muối-tiêu), `0…1`: `0.15` điểm bạc ở mai, `0.5` muối tiêu, `0.8` xám bạc |
+| `greyColor` | `#AAA7A2` | Màu tóc bạc |
+| `greyAt` | `sides` | Nơi dồn bạc: `sides` thái dương, mai, gáy; `even` rải đều; `front` mảng trước trán |
+
+`strands`, `grey` cùng bằng `0` thì tóc là vỏ trơn một màu. Mọi thứ băm từ toạ độ trên khối, không ngẫu nhiên theo lần
+chạy, và dán trên khối nên quay theo đầu.
+
+- **Thuộc tính đỉnh**: `sculptMesh` ra `flow` song song với tam giác (`HairFlow`); người 3D đổi thành hai thuộc tính
+  `hairFlow` (hướng chia sợi, chỗ dọc sợi, số sợi một vòng) và `hairGrey` (độ dồn bạc) của lưới, vật liệu
+  `npr({ hair })` vẽ ở shader (`hairSurface` của `npr.ts`) rồi mới đổ sáng, nên sợi nhận đủ dải sáng, bóng như mọi màu
+  tóc. Không có nét viền ở chỗ giáp màu.
+- **Vân sợi** là nét mảnh, mỗi sợi mọc từ ngọn (hay từ chân) dài một quãng theo băm, thon dần; tóc tối thì nét sáng hơn
+  màu tóc, tóc sáng thì nét tối hơn. Trên vỏ, sợi toả từ xoáy (`AHOGE_ROOT`, kinh độ 180 vĩ độ 80) — đuôi ngựa, búi thì
+  từ chỗ buộc — 40 sợi một vòng; mặt rủ đi tiếp sợi của chân nó, ngọn mặt rủ là ngọn sợi (vỏ cột rủ chiếm nửa trên quãng
+  sợi). Lọn, gai, tóc con, đuôi, búi chia sợi quanh tiết diện, chạy dọc khối. Hai lớp nét: lớp thưa và lớp dày 2.5 lần nhạt hơn.
+- **Khung rộng**: ô sợi nhỏ hơn khoảng 3–8 điểm ảnh thì nét nhạt dần về màu nền (đo bằng đạo hàm màn hình), nên người
+  cao 300–400 điểm ảnh trên khung 1920 không lấm tấm.
+- **Theo kiểu**: `curly`, `afro` không có vân sợi (búp đã là vân), vẫn có bạc. Kiểu hói (`bald`): vành tóc có vân và bạc.
+
+#### Sợi bạc, muối tiêu
+
+`grey` > 0 pha tóc về `greyColor` theo tỉ lệ bạc tại chỗ `p` = `grey` mũ `mix(1.8, 0.5, w)`: `w` (`greyWeight` của lõi)
+là độ dồn bạc theo `greyAt` — `sides` là `1` từ thái dương (kinh độ ±85) ra sau gáy ở chân tóc, giảm còn khoảng `0.2`
+trên đỉnh. Nên `grey` thấp chỉ bạc ở mai, gáy; tăng dần thì bạc lan lên đỉnh; `1` là bạc hết. Không có ranh giới hai mảng.
+
+- **Nền** là `mix(color, greyColor, p)`, `p` xê dịch chậm quanh khối theo lọn (mỗi lọn ba sợi) nên có lọn bạc nhiều,
+  lọn bạc ít, mép lọn mềm. Từ xa tóc đọc như một màu xám có thớ.
+- **Sợi** là khúc ngắn mảnh rải dọc sợi, thon nhọn hai đầu, gấp đôi mật độ vân sợi: khúc sáng (40% từ nền về
+  `greyColor`) nhiều dần theo `p`, khúc tối (40% từ nền về `color`) nhiều dần theo `1 − p`. Chênh với nền chỉ vài chục
+  mức sáng, nên cận mặt thấy sợi bạc lẫn nhẹ, không thành sọc. Khung rộng thì khúc nhạt dần về nền.
+
+Tóc bạc, muối tiêu dùng `grey`, không dùng [màu phụ](#màu-phụ). Chênh giữa `color` và `greyColor` là độ tương phản cao
+nhất của sợi: muối tiêu đen thì `color` xám than, `greyColor` xám vừa (mẫu `saltPepperDark`); xám bạc thì `color` xám
+vừa, `greyColor` xám sáng (`saltPepperLight`). `greyColor` gần trắng trên `color` gần đen làm bạc lan thành mảng sáng gắt.
+
 ### Màu phụ
 
-`pieces.hair.accent` tô màu thứ hai lên phần dưới của vỏ — tóc mai bạc, hai bên muối tiêu. Vùng
+`pieces.hair.accent` chia vỏ thành hai mảng màu cứng — dành cho tóc nhuộm hai màu có chủ ý (mảng dưới, ombre); tóc bạc
+dùng [sợi bạc](#sợi-bạc-muối-tiêu). Vùng
 tính theo cột kinh độ (`accentAt`): từ chân tóc lên `accentTo` phần chiều cao vỏ (kiểu hói là chiều cao
 vành), đủ từ kinh độ `±accentFrom` ra sau gáy, mỏng dần về `0` trong `ACCENT_EASE` (25°) trước đó nên
 trán và mái giữ màu chính.
@@ -446,8 +519,8 @@ trán và mái giữ màu chính.
 - Hai màu là một vật liệu màu theo đỉnh (`npr({ tint })`, thuộc tính `tint` của lưới): nét bóng dáng
   hậu kỳ coi cả tóc là một vật, chỗ giáp hai màu không có nét. Lọn, búi và đuôi ngựa giữ màu chính.
 - Tóc rủ: mặt rủ là phần dưới của tóc, nên cột rủ nào có màu phụ (`accentAt > 0`) thì cả mặt rủ của cột
-  ấy màu phụ, nối liền vùng màu phụ trên vỏ. Muối tiêu tóc dài thành đỉnh màu chính, phần dưới bạc; màu
-  phụ sáng hơn màu chính là ombre.
+  ấy màu phụ, nối liền vùng màu phụ trên vỏ; màu phụ sáng hơn màu chính là ombre.
+- Vân sợi, sợi bạc vẽ đè lên cả hai mảng.
 
 ## Kính dựng khối
 
@@ -719,8 +792,9 @@ Trường bỏ trống lấy số của kiểu ở bảng `GARMENT_STYLES`; `gar
 ([bụng phệ](#bụng-phệ)) và `bust` ([ngực nở](#ngực-nở)) không thuộc bảng kiểu: bỏ trống là `0` ở mọi kiểu. `neckline`, `marks`
 ([dáng cổ và đặc điểm của kiểu](#dáng-cổ-và-đặc-điểm-của-kiểu)), `panels` ([mảng áo và hoạ tiết](#mảng-áo-và-hoạ-tiết)) và
 `inner` ([áo trong và cà vạt](#áo-trong-và-cà-vạt)), `open` ([áo khoác phanh vạt](#áo-khoác-phanh-vạt)), `bib` ([yếm](#yếm)),
-`lapel` ([áo khoác cổ V theo vai](#áo-khoác-cổ-v-theo-vai)) cũng không thuộc bảng kiểu. `hemBand: false` bỏ bo gấu (vòng nét
-quanh gấu và vạch gân) của `sweater`, `hoodie`, `cardigan`, `jumper`, giữ mọi đặc điểm khác; số đo không đổi, nên gấu thu về
+`lapel` ([áo khoác cổ V theo vai](#áo-khoác-cổ-v-theo-vai)), `fabric` ([vân vải](#vân-vải)), `trim` ([áo bomber](#áo-bomber))
+cũng không thuộc bảng kiểu. `hemBand: false` bỏ bo gấu (vòng nét quanh gấu và vạch gân) của `sweater`, `hoodie`,
+`cardigan`, `jumper`, `bomber` (`bomber` thì gấu cũng không thắt), giữ mọi đặc điểm khác; số đo không đổi, nên gấu thu về
 hông của `jumper` (`fit` `0.6`) muốn suông như sơ mi thì khai thêm `fit`, `hem`. Kiểu khác bỏ qua.
 Kiểu mang cả những đặc điểm không có số, đặt theo số đo đã đủ nên đè `neck`, `hem`… thì
 chúng đi theo:
@@ -731,19 +805,20 @@ chúng đi theo:
 | `tshirt` áo phông | U, gân nổi khối | |
 | `shirt` sơ mi | V, cổ bẻ nổi khối | Lá cổ nhọn, nẹp chạy tới gấu, ba cúc |
 | `polo` áo polo | V, cổ bẻ nổi khối | Lá cổ ngắn hơn, nẹp ngắn khép đáy, một cúc |
-| `sweater` áo len | U, gân nổi khối có vạch | Bo gấu 13 px có vạch quanh khối |
+| `sweater` áo len | U, gân nổi khối có vạch | Bo gấu 13 px có vạch quanh khối; `inner.collar` thì cổ sơ mi nhô trên bo cổ — [Cổ sơ mi dưới áo khoác](#cổ-sơ-mi-dưới-áo-khoác) |
 | `suit` vest cà vạt | V sâu, ve áo nổi khối | Cà vạt màu nét dài quá đáy cổ, cắt theo chữ V như luồn dưới vạt; không áo trong (thân áo lộ giữa hai ve) trừ khi khai `inner.color`; nẹp, hai cúc, hai vạt bo ở gấu; sau lưng là dải cổ; có `open` thì phanh vạt — [Áo khoác phanh vạt](#áo-khoác-phanh-vạt) |
 | `hoodie` | V, mũ trùm nổi khối | Dây rút mọc từ mép mũ, túi trước, bo gấu 12 px |
 | `blouse` cổ lá sen | U, lá sen nổi khối | Lá sen ba cánh màu kem cố định `#f6efe4`, nơ màu nhấn, đường eo, nếp vạt quanh khối |
 | `wrap` cổ chéo | Chéo vạt trái đè vạt phải, dải cổ nổi khối | Cổ lót, đai, dây buộc, khoá và nút đai — [Áo cổ chéo](#áo-cổ-chéo); có `wrap.open` thì hai vạt mở — [Áo khoác vạt mở](#áo-khoác-vạt-mở) |
 | `jumper` áo khoác khoá kéo | V tới chỗ khoá dừng, cổ bẻ nổi khối có khấc | Khoá kéo từ đáy chữ V xuống gấu, đầu khoá và tab kéo ở chỗ dừng, áo trong màu `accent`, hai túi chéo, bo gấu — [Áo jumper khoá kéo](#áo-jumper-khoá-kéo) |
+| `bomber` áo bomber | V, cổ bo dệt gân đứng | Bo cổ, bo tay, bo gấu thắt màu `trim` dệt gân, khoá kéo, áo phông trong màu `accent`, hai túi mổ chéo — [Áo bomber](#áo-bomber) |
 
 Bốn kiểu áo nữ dùng cùng khối thân và bộ chỉnh:
 
 | Kiểu | Số khác áo phông | Đặc điểm |
 |---|---|---|
 | `blazer` | `ease: 8`, `waist: 11`, `fit: 0.85`, `hem: 0`, `neck: 18`, `neckFront: 73` | Ve gập có khấc, áo trong màu `accent`, hai cúc lệch bên, túi ngang; có `open` thì phanh vạt — [Áo khoác phanh vạt](#áo-khoác-phanh-vạt) |
-| `cardigan` | `ease: 12`, `waist: 3`, `hem: 6`, `neck: 18`, `neckFront: 52` | Cổ V viền gân, áo trong màu `accent`, ba cúc, bo gấu |
+| `cardigan` | `ease: 12`, `waist: 3`, `hem: 6`, `neck: 18`, `neckFront: 52` | Cổ V viền gân, áo trong màu `accent`, ba cúc, bo gấu; cardigan mở vạt là áo khoác vạt mở — [Cardigan mở vạt](#cardigan-mở-vạt) |
 | `bowShirt` | `ease: 8`, `waist: 5`, `hem: 3`, `neckFront: 17` | Cổ bẻ nhỏ, nơ màu `accent` với hai dải rủ, nẹp giữa |
 | `squareNeck` | `ease: 9`, `waist: 10`, `fit: 1`, `hem: 9`, `neck: 23`, `neckFront: 19` | Cổ vuông bo nhẹ, đường eo cao, vạt xòe với nếp lớn |
 
@@ -852,7 +927,11 @@ Không có chỏm vai: tay áo là ống `palette.sleeve*` của người mặc 
   (`cos`) chuyển dần từ buông sang gập. Nửa trước không thấp hơn đường qua chỗ gập theo hướng đùi: thân ngả
   trước thì bụng dừng trên đùi. Nét, chấm, mảng giữ khoảng nổi khỏi mặt khối. Hướng đùi là hướng đùi trung
   bình trong mặt dọc của thân; `act` gập lại khi nó đổi quá nửa độ, người nền `lod: 'low'` gập sẵn chếch
-  lên `0.1` một lần. Người ngồi mặc váy dựng khối thì thân áo dưới cạp dồn lên cạp, khuất trong váy.
+  lên `0.1` một lần. Người ngồi mặc váy dựng khối thì thân áo dưới cạp dồn lên cạp, khuất trong váy; cạp thấp hơn mặt
+  ghế (váy dưới áo khoác dài, `rise` âm) thì thân áo dồn lên mặt ghế.
+- **Áo mở vạt người ngồi** (`opensFront`: `open` của áo khoác phanh vạt, `wrap.open` của áo khoác vạt mở) không trải vạt
+  dù gấu dài từ `LAP_FLAP`: nửa trước dừng ở đường gập như áo ngắn, hai sườn và lưng buông tới mặt ghế, nên hai vạt rủ hai
+  bên đùi thay vì thành tấm phẳng chĩa ra trên đùi.
 - Thân áo dựng khối cắm được vào vật (`items`), đổi bằng `equip` như mọi thân áo.
 
 ### Áo cổ chéo
@@ -958,6 +1037,23 @@ vải là của bộ yukata nên khai ở `palette` của thân áo ấy, đè `
   "palette": { "sleeve": "#EFE4CF", "sleeveLength": 1, "sleeveFlare": 12, "trouser": "#EFE4CF", "trouserLength": 1 } } }
 ```
 
+#### Đầm bầu thắt dưới ngực
+
+Đầm bầu eo cao (empire) cổ chéo là áo cổ chéo khép có đai mảnh làm dải thắt dưới ngực, phối [váy dựng khối](#váy-dựng-khối)
+cùng màu, cạp ngay dưới ngực, giấu dưới đai. Bụng là `belly` của thân áo; váy ôm bụng từ cạp xuống nên bụng nhô dưới dải
+thắt, đứng hay ngồi liền một khối.
+
+```json
+"torso": { "src": "sculpt", "color": "#4E6A4C",
+  "garment": { "style": "wrap", "hem": -78, "neckFront": 34, "belly": 24, "bellySide": 0.15, "bust": 3,
+    "wrap": { "band": 3, "bandColor": "#3F5A3E", "obi": { "color": "#3F5A3E", "y": 78, "width": 6, "lift": 1.5 } } } },
+"hem": { "src": "sculpt", "color": "#4E6A4C", "skirt": { "rise": 76, "length": 200, "flare": 6, "pleats": 0 } }
+```
+
+- `rise` của váy nằm trong bản đai (`obi.y ± width / 2`), `hem` của thân áo cao tới đó (âm `obi.y`): dải cổ chạy tới gấu thân
+  áo, gấu thấp hơn đai thì đoạn dải cổ dưới đai lộ trên mặt váy.
+- Bụng nhô dưới dải thắt đọc rõ ở góc xéo, ngang; khối váy là bao lồi nên giữa ngực và bụng không thắt lõm vào.
+
 ### Cổ dựng
 
 `garment.collarUp` (`0..1`, mặc định `0`) dựng lá cổ bẻ lên ôm gáy — polo, sơ mi dựng cổ. Có ở mọi kiểu có cổ bẻ
@@ -1016,8 +1112,9 @@ mỏng, từ chân cổ mặt trước đi xuống ngực theo một dốc dài,
 - **Đai trên bụng phệ** ([áo cổ chéo](#áo-cổ-chéo)) không còn là trụ ở chỗ rộng nhất mà ôm bao lồi của thân trong bản
   đai, riêng bề ngang, nửa sâu trước, nửa sâu sau: mép trên mép dưới của đai không hở khỏi bụng, đai dưới bụng nghiêng
   theo bụng.
-- Khối hông, váy, vạt dài, tạp dề đọc nửa sau (`depth`) như cũ: phối bụng phệ với quần là đủ; váy, vạt dài dưới bụng thì
-  gấu áo nhô ra trước cạp.
+- **Váy `cone` ôm bụng** ([váy dựng khối](#váy-dựng-khối)): cạp liền cả nửa trước thân áo, dưới cạp váy phủ tiếp bụng
+  rồi buông từ bụng xuống gấu; đứng hay ngồi không gờ ở cạp. Khối hông, vạt dài quấn, tạp dề đọc nửa sau (`depth`): vạt
+  dài dưới bụng thì gấu áo nhô ra trước cạp, đai che chỗ ấy.
 - Đặt cùng `belly` cho mọi thân áo của một người (`items` thay áo): bụng là số của thân áo, không của `rig`.
 
 ### Ngực nở
@@ -1167,6 +1264,21 @@ thấy áo trong. Vạt là chính khối thân, cứng, không bay không rủ;
 |---|---|---|
 | 法被 tới hông | `{ "style": "wrap", "hem": 12, "ease": 12, "wrap": { "band": 7, "bandColor": "…", "open": { "gap": 8 } } }` | Áo trong `torso.accent`; tay ôm |
 | 羽織 tới giữa đùi | `{ "style": "wrap", "hem": 36, "ease": 13, "neckFront": 44, "wrap": { "band": 7, "under": 3, "open": { "gap": 18, "cross": 24, "tie": 1.8, "tieY": 86 }, "obi": { "y": 56, "width": 30, "lift": 1.5 } } }` | Khoác ngoài kimono: `accent` màu kimono, cổ lót kem trong khe, đai lộ giữa khe |
+| Cardigan dài mở vạt | `{ "style": "wrap", "hem": 30, "ease": 12, "neckFront": 40, "wrap": { "band": 7, "bandColor": "<màu áo>", "open": { "gap": 26, "cross": 30 }, "obi": { "color": "…", "y": 78, "width": 6, "lift": 1 } } }` | [Cardigan mở vạt](#cardigan-mở-vạt): khe lộ đầm cổ chéo màu `accent`, dải thắt dưới ngực |
+| Cardigan ngắn mở vạt | `{ "style": "wrap", "hem": 8, "ease": 12, "neckFront": 30, "wrap": { "band": 6, "bandColor": "<màu áo>", "open": { "gap": 16 } } }` | Áo trong cổ tròn màu `accent`; `cross` thì cổ chéo |
+
+#### Cardigan mở vạt
+
+Cardigan, áo len khoác mở vạt là áo khoác vạt mở cùng màu dải cổ (dải cổ thành nẹp đan dọc mép vạt, vòng sau gáy như cổ
+khăn), không dây buộc. Khe giữa hai vạt là đồ mặc trong: áo trong màu `accent` tới gấu áo khoác, `cross` cho cổ chéo của
+đầm quấn, `obi` mảnh cho dải thắt dưới ngực (chỉ lộ giữa khe). Thân áo có `belly` thì khe lộ bụng: áo trong nằm trên mặt
+thân, theo bụng.
+
+- **Phối váy**: váy [dựng khối](#váy-dựng-khối) `cone` với `rise` bằng âm `hem` của áo khoác — cạp ngay gấu áo, váy cùng
+  màu `accent` là phần dưới của đầm: nhìn trước khe nối liền váy. Váy cạp cao hơn gấu áo thì áo khoác dừng ở cạp như mọi
+  thân áo.
+- **Ngồi**: không trải vạt lên đùi ([áo mở vạt người ngồi](#thân-áo-dựng-khối)); có váy thì váy phủ lòng, hai vạt rủ hai
+  bên.
 
 ### Chữ trên dải cổ
 
@@ -1269,6 +1381,7 @@ nổi thấp thì vỏ ấy lòi qua thành chấm mực.
 | `line` | 0 | Nét viền áo trong, lần nét thân |
 | `tie` | không có (blazer, cardigan, jumper), cà vạt màu nét (suit) | Cà vạt; `false` bỏ cà vạt của suit |
 | `collar` | `false` | Cổ sơ mi nổi khối ([cổ sơ mi](#cổ-sơ-mi-dưới-áo-khoác)) |
+| `fabric` | không có | Vân vải của áo trong và cổ sơ mi ([vân vải](#vân-vải)) |
 
 | Trường của `inner.tie` | Mặc định | Nghĩa |
 |---|---:|---|
@@ -1297,8 +1410,12 @@ cao hơn hàng nửa sau sâu tới `NAPE` (`Surface.nape`), hạ dần theo `co
 |---|---:|---:|---|---|
 | `tie` cài kín | 6 | `0.8` lần chân cổ sau | `(12.5, 13)` | Có cà vạt: nút cà vạt bắt đầu `2` px trên đáy chữ V, giữa hai mũi cổ, mũi cà vạt giữ ở `length` |
 | `open` mở cúc trên | 16 | `0` | `(13.5, −6)` | Không cà vạt: chữ V sâu lộ da, mũi cổ cao hơn đáy chữ V |
+| `crew` dưới áo len cổ tròn | 6 | `0.8` lần chân cổ sau | `(13, 7)` | `sweater`: cổ sơ mi nhô trên bo cổ |
 
-Chỉ áo khoác cổ V (`suit`, `blazer`, `cardigan`, `jumper`) dựng nó; kiểu khác bỏ qua. Đừng vẽ cổ sơ mi bằng [mảng áo](#mảng-áo-và-hoạ-tiết):
+Áo khoác cổ V (`suit`, `blazer`, `cardigan`, `jumper`) và áo len cổ tròn (`sweater`) dựng nó; kiểu khác bỏ qua. Ở
+`sweater`, miệng cổ sơ mi nằm trong miệng cổ tròn: mảng áo trong màu `inner.color` lấp giữa hai miệng cổ (phần sơ mi lộ
+trên bo cổ), cổ sơ mi đứng trên bo gân, hai mũi cổ rủ xuống trước ngực; có `inner.tie` thì cà vạt cắt theo bo cổ. Không
+vẽ nẹp, cúc sơ mi; vạt sơ mi dưới gấu áo len không có. Đừng vẽ cổ sơ mi bằng [mảng áo](#mảng-áo-và-hoạ-tiết):
 mảng là hình in, không có chân cổ, và không khớp nút cà vạt khi người quay.
 
 **Gilê ngoài sơ mi** (sommelier, bồi bàn, bartender) không có kiểu riêng: thân áo không tay là thân áo dựng khối màu gilê,
@@ -1367,10 +1484,41 @@ khoá dừng hai vạt mở chữ V lộ áo trong, lá cổ áo khoác bẻ n�
 
 Áo trong là mảng phủ miệng cổ chữ V như `blazer`; tay áo là ống `palette.sleeve*` cùng màu thân.
 
+### Áo bomber
+
+`style: "bomber"` là áo bomber (MA-1, ブルゾン): thân phồng, gấu thắt vào hông bằng bo dệt gân, cổ bo gân đứng, khoá kéo
+giữa. Là áo khoác theo vai như `jumper` ([theo vai](#áo-khoác-cổ-v-theo-vai)); `open` mở khoá ([áo khoác phanh
+vạt](#áo-khoác-phanh-vạt)), áo trong màu `accent`.
+
+```json
+"torso": { "src": "sculpt", "color": "#6E6A48", "accent": "#262426",
+  "garment": { "style": "bomber", "open": 18, "trim": "#4C4A34" },
+  "palette": { "sleeve": "#6E6A48" } }
+```
+
+- **Bo dệt** cổ, cổ tay, gấu cùng màu `trim` (bỏ trống là màu áo tối đi `0.72` lần) và vân gân dọc ([vân vải](#vân-vải),
+  `RIB_TRIM`: gân cách `2.2` px, độ đậm `0.35`). Cổ bo là dải đứng `BOMBER.collar` (rộng `6`, đứng `5` px) quanh cổ, mở
+  theo chữ V phía trước.
+- **Gấu thắt** (`BOMBER.hem`): bo gấu cao `11` px nổi `0.5` px trên mặt khối; ba px trên bo gấu thân thu vào `6` px mỗi bên
+  — thân phồng trên, bo ôm hông. `hemBand: false` bỏ cả bo lẫn chỗ thắt.
+- **Cổ tay**: ống tay cùng màu thân thì bo cổ tay màu `trim`, dài chừng `0.16` ống tay dưới — cả tay áo che (`sleeveLength`
+  dưới `1`).
+- **Khoá kéo**: khép (`open` bỏ trống) là nét răng khoá, đầu khoá và tab như `jumper`; mở thì hai dải răng khoá
+  (`ZIP_TEETH`: rộng `1.2` px, màu `#b9b5ac`) chạy dọc hai mép vạt từ đáy chữ V tới trên gấu một px. Khoá mở không bẻ ve:
+  hai mép vạt thẳng từ cổ xuống, khe rộng `open` px suốt thân; áo trong là áo phông cổ tròn (`BOMBER.tee`) buông tới gấu,
+  không cạp quần.
+- **Túi** mổ chéo hai bên từ `(24, 0.2)` lên `(29, 0.42)` (`[x, phần từ hông lên vành vai]`), nét nhạt như nẹp. Túi tay áo không
+  có.
+
+| Số khác áo phông | Ghi chú |
+|---|---|
+| `ease: 14`, `waist: 0`, `fit: 0.85`, `hem: 6`, `neck: 18`, `neckFront: 12` | Thân rộng, không eo; gấu thắt bằng bo, không bằng `fit` |
+
 ### Áo khoác phanh vạt
 
 `garment.open` (px) là `suit`, `blazer` mặc không cài cúc: dưới ve hai mép vạt buông gần thẳng xuống gấu, chừa khe lộ áo trong
-suốt từ cổ tới gấu. Ve, khấc, cổ áo khoác, túi như áo cài; kiểu khác bỏ qua `open`.
+suốt từ cổ tới gấu. Ve, khấc, cổ áo khoác, túi như áo cài; `bomber` mở khoá kéo ([áo bomber](#áo-bomber)); kiểu khác bỏ
+qua `open`.
 
 ```json
 "torso": { "src": "sculpt", "color": "#857452", "garment": { "style": "blazer", "ease": 12, "open": 18,
@@ -1557,6 +1705,51 @@ eo có khoá, bao súng bên phải:
   ] } }
 ```
 
+### Vân vải
+
+`fabric` vẽ vân lên mặt vải của người 3D bằng shader: hoa nhí (`floral`), thừng vặn (`cable`), gân dọc (`rib`). Vân bám mặt
+khối (quay, gập theo thân như mặt vải), nhận cùng dải sáng tối cel; nhỏ dưới vài điểm ảnh thì nhạt dần về màu trung bình
+của vân, nên khung rộng không nhấp nháy, không moiré. Khai ở:
+
+- `garment.fabric`: thân áo; tay áo cùng màu thân (`palette.sleeve` trùng `torso.color`) cũng mang vân trừ khi `sleeve:
+  false`. Thừng chỉ chạy trên thân; tay áo thì chỉ có gân (`rib`).
+- `garment.inner.fabric`: áo trong lộ ở cổ, khe vạt mở (cả [áo khoác vạt mở](#áo-khoác-vạt-mở)), cổ sơ mi `inner.collar`.
+- `skirt.fabric`: váy `cone` ([váy dựng khối](#váy-dựng-khối)).
+
+```json
+"garment": { "style": "wrap", "hem": 10, "ease": 12, "neckFront": 36,
+  "wrap": { "band": 6, "bandColor": "#58233F", "open": { "gap": 22 } },
+  "inner": { "fabric": { "kind": "floral", "color": "#EDC6C1", "color2": "#93505F", "size": 5, "density": 0.8 } } }
+```
+
+| Trường của `fabric` | Mặc định | Nghĩa |
+|---|---:|---|
+| `kind` | | `floral`, `cable`, `rib` |
+| `color` | `#f3dcd4` | `floral`: màu hoa |
+| `color2` | màu hoa pha nửa về màu vải | `floral`: màu lá, nhuỵ |
+| `size` | `6` / `8` / `3` | `floral`: cạnh ô một bông; `cable`: bề ngang một dải thừng; `rib`: khoảng cách hai gân; px |
+| `density` | 0.7 | `floral`: phần ô có hoa |
+| `strength` | 0.3 | `cable`, `rib`: độ đậm sáng tối; giữ thấp (`0.2`) cho áo len |
+| `cables` | `[20, 33]` | `cable`: tâm từng dải cách đường giữa bấy nhiêu px dọc mặt vải, lật qua trục, cả trước và sau |
+| `twist` | `1.6 · size` | `cable`: một vòng vặn dài bấy nhiêu px |
+| `rib` | 0 | `cable`: gân dọc giữa các dải, khoảng cách px; `0` là không có |
+| `sleeve` | `true` | Tay áo cùng màu thân mang vân |
+
+- **Hoa nhí**: hai lớp bông năm cánh lệch nửa ô, cỡ, góc, chỗ đặt ngẫu nhiên theo ô, thêm một lớp lá dẹt màu `color2`. Ô
+  hoa quấn đủ vòng quanh thân, váy, ống tay nên chỗ nối sau lưng không cắt bông. Hoa nhạt hẳn khi một ô dưới chừng `5`
+  điểm ảnh.
+- **Thừng**: mỗi dải hai sợi vặn quanh nhau, rãnh hai mép; nửa sáng nửa tối quanh màu vải nên màu trung bình không đổi.
+  Dải đứng thẳng theo bề ngang thật của từng hàng thân, nhạt dần ở hàng hẹp sát cổ. Áo mở vạt thì đặt dải ngoài nẹp:
+  `cables` lớn hơn nửa khe cộng bề rộng nẹp (`gap / 2 + band`).
+- **Gân**: sọc sáng tối theo kinh tuyến, số gân quanh vòng làm tròn để liền chỗ nối.
+- Áo không khai `fabric` không đổi gì: vật liệu không bật vân.
+
+| Áo | Khai | Ghi chú |
+|---|---|---|
+| Sơ mi hoa nhí trong cardigan mở vạt | `inner.fabric: { "kind": "floral", "color": "#EDC6C1", "color2": "#93505F", "size": 5, "density": 0.8 }` | Nền là `accent` (hồng đất) |
+| Cardigan len thừng | `fabric: { "kind": "cable", "strength": 0.2, "sleeve": false }` | Thừng hai dải mỗi bên, tay trơn |
+| Cardigan len thừng mở vạt, người mảnh | `fabric: { "kind": "cable", "strength": 0.2, "cables": [26, 36] }` | Dải ngay ngoài nẹp |
+
 ### Yếm
 
 `garment.bib` là yếm mặc ngoài thân áo — quần yếm, yếm làm vườn, tạp dề yếm: mảng ngực hình thang từ cạp lên, hai dây vắt
@@ -1621,8 +1814,17 @@ vành cạp nở đều `flare` ra mọi phía — nhìn nghiêng váy xoè gầ
 cạp `length`. Khối là bao lồi của hai vành ấy cùng hai đùi, nên một bộ số khớp khối thân ở
 mọi góc, không có bộ chỉnh theo góc.
 Người 3D, người que lẫn người mặc đồ, không đọc `waist`: cạp liền mặt thân áo dựng khối ở độ cao cạp, cả bề
-ngang lẫn bề sâu, nhô nửa px, và khối thân áo dừng `1` px dưới cạp, trong váy — thân đi xuống váy không gờ, vạt áo
-không lòi qua mặt váy.
+ngang lẫn nửa sau, nửa trước (bụng phệ, ngực nở), nhô nửa px, và khối thân áo dừng `1` px dưới cạp, trong váy — thân đi
+xuống váy không gờ, vạt áo không lòi qua mặt váy.
+
+- **Ôm bụng phệ.** Thân áo có `belly` ([bụng phệ](#bụng-phệ)) thì dưới cạp váy thêm các vành nửa trước theo bụng của thân
+  áo, cách nhau `SKIRT_BELLY.step` (`3`) px, tới chỗ bụng còn `SKIRT_BELLY.end` (`0.1`) phần: nửa sâu trước nửa sau cạp cộng
+  `belly · bellyAt(y)`, bề ngang theo `bellySide`. Vành gấu phía trước nhô thêm `SKIRT_BELLY.drape` (`0.4`) lần chỗ bụng nhô
+  nhất dưới cạp, nhân độ buông của đùi: vải buông từ bụng, hơi thu về gấu. Ngồi thì vành bụng không xuống quá hông, dưới
+  đó là lòng váy. Váy không có số bụng riêng: bụng là của thân áo, cạp cao hay thấp đều theo.
+- **Cạp thấp hơn hông** (`rise` âm): váy dưới áo khoác dài, cạp ngay gấu áo. Điểm cao hơn cạp còn trong thân áo nở
+  `SKIRT_EASE` không vào bao, như [vạt dài quấn](#vạt-dài-quấn); ngồi thì cạp lên dần tới mặt ghế (`lowWaist`), không xuyên
+  ghế.
 
 | Trường | Mặc định | Nghĩa |
 |---|---:|---|
@@ -1631,6 +1833,7 @@ không lòi qua mặt váy.
 | `length` | 52 | Gấu thấp hơn cạp bấy nhiêu px khi đùi buông thẳng, nhân `rig.height` |
 | `flare` | 12 | Gấu rộng hơn cạp bấy nhiêu px mỗi bên; âm là gấu hẹp hơn cạp |
 | `pleats` | 8 | Số nếp chia đều quanh khối; `0` là trơn |
+| `fabric` | không có | Vân vải của khối `cone`, chỉ người 3D ([vân vải](#vân-vải)) |
 | `style` | `cone` | `cone` là khối mô tả ở đây; `wrap` là [vạt dài quấn](#vạt-dài-quấn), `apron` là [tạp dề](#tạp-dề) — hai kiểu treo ở hông |
 
 - **Gấu rủ theo đùi.** Gọi `α` là trung bình góc hai đùi so với trục thân; gấu thấp hơn
@@ -1660,7 +1863,8 @@ không lòi qua mặt váy.
   dưới đùi (trên mặt ghế) giữ như ống đùi. Phần ấy vào dần khi đùi trung bình lệch trục thân từ `30°` tới `60°`
   (`LAP_SEAT`): đứng, đi không đổi, ngồi xuống không nhảy hình.
 - **Nếp** là đoạn thẳng trên mặt nón từ `0.3` tới `0.9` quãng cạp–gấu, ở kinh độ giữa hai
-  nếp chia đều. Vành gấu co hết (đùi ngang) thì không còn nếp; lòng váy lúc ngồi trơn.
+  nếp chia đều; váy ôm bụng thì nếp đi trên mặt khối (dò theo tia ngang từ trục thân). Vành gấu co hết (đùi ngang) thì không
+  còn nếp; lòng váy lúc ngồi trơn.
 - **Pháp tuyến theo mặt nón.** Váy buông (còn vành gấu) thì đỉnh của bao nằm cách mặt nón cụt cạp–gấu dưới `1,5` px
   mang pháp tuyến của mặt nón, từ `1,5` tới `5` px trộn dần sang pháp tuyến bao, xa hơn giữ pháp tuyến bao
   (`CONE_SNAP`). Bao bám cả gối, ống chân nhô sát mặt váy và dựng lại mỗi khung: pháp tuyến bao lệch theo cách chia tam
@@ -1680,6 +1884,8 @@ Dáng hay dùng, `rig.height = 1` (đùi `78`, cạp mặc định `rise` `27`):
 | Chữ A ngắn xếp ly | `{}` | Mặc định: gấu `25` dưới hông, xoè `12` |
 | Thẳng ngang gối | `{ "length": 100, "flare": 0, "pleats": 0 }` | Gấu `73` dưới hông, ngay trên gối; `length` `105` là đúng gối |
 | Bút chì | `{ "length": 100, "flare": -8, "pleats": 0 }` | Thon từ hông về gấu; người mặc đồ đùi to thì gấu dừng ở bề ngang hai đùi |
+| Đầm bầu eo cao (empire) | `{ "rise": 76, "length": 200, "flare": 6, "pleats": 0 }` | Cạp ngay dưới ngực; thân áo [cổ chéo thắt dưới ngực](#đầm-bầu-thắt-dưới-ngực) |
+| Dưới áo khoác dài | `{ "rise": -30, "length": 95, "flare": 6, "pleats": 0 }` | `rise` bằng âm `hem` của áo khoác: cạp ở gấu áo — [cardigan dài mở vạt](#cardigan-mở-vạt) |
 
 Gấu của váy thẳng hay bút chì không hẹp hơn hai đùi, nên với người mặc đồ đùi đầy cả hai đều phình ở
 hông rồi thon về gấu theo ống đùi. `flare` âm quá mức ấy không đổi gì thêm.
@@ -1689,6 +1895,7 @@ hông rồi thon về gấu theo ống đùi. `flare` âm quá mức ấy không
 | `SKIRT_EASE` | 4 | Ống phủ đùi rộng hơn nửa nét chân bấy nhiêu px |
 | `SKIRT_REACH` | 0.7 | Vạt váy ngắn phủ dọc đùi không quá bấy nhiêu phần đùi; gấu đứng thẳng càng thấp thì vạt càng tới gần gối |
 | `SKIRT_FALL` | 0.5 | Đùi càng ngang, gấu ở mút đùi rủ thêm bấy nhiêu lần `flare`, váy càng gần gối càng rủ đủ |
+| `SKIRT_BELLY` | `{ end: 0.1, step: 3, drape: 0.4 }` | Váy ôm bụng phệ: vành bụng dưới cạp tới chỗ bụng còn `end` phần, cách nhau `step` px; gấu trước nhô thêm `drape` lần chỗ bụng nhô nhất |
 
 Không mô phỏng vải: khối váy là **một bao lồi**, nên không có dáng lõm — váy đuôi cá, váy tầng, eo
 thắt giữa vạt đều không dựng được; hai chân sải rộng thì váy giãn thành một khối căng giữa hai đùi chứ
@@ -1725,7 +1932,8 @@ hai ống chân cong đúng như chân người 3D vẽ (`palette.limbCurve`) t�
   co theo cùng tỉ lệ.
 - **Cạp thấp hơn hông** (`rise` âm, cạp giấu dưới áo khoác dài): điểm khối hông và ống chân cao hơn cạp mà còn trong
   thân áo nở `SKIRT_EASE` không vào bao, nên vạt không lên trên cạp nằm sát dưới mặt áo. Ngồi thì phần đùi chĩa ra
-  khỏi thân áo vẫn vào bao: vạt phủ lòng. Thân áo dài quá cạp, kể cả áo khoác vạt mở, dừng ở cạp trong vạt như `cone`.
+  khỏi thân áo vẫn vào bao: vạt phủ lòng. Thân áo dài quá cạp, kể cả áo khoác vạt mở, dừng ở cạp trong vạt như `cone`
+  (váy `cone` cũng nhận `rise` âm).
 - **Pháp tuyến bỏ nắp cạp.** Khối lồi của vạt (và của váy `cone`) có nắp nằm ngang ở cạp, luôn nằm trong thân áo; pháp
   tuyến đỉnh tính không có nắp ấy. Pha trơn cả nắp thì đỉnh vòng cạp ngửa lên, pha xuống dọc tam giác dài thành vệt nhọn
   sáng ngay dưới đai, và vì bao dựng lại mỗi khung, vệt nháy khi người nhích; thân áo dài quá cạp (`hem` lớn hơn `−rise`)

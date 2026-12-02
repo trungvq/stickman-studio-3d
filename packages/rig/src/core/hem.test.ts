@@ -17,7 +17,7 @@ import {
   wrapHemOf,
   WrapSchema,
 } from "./index";
-import { LAP_FLAP, lapFold } from "./torso";
+import { LAP_FLAP, lapFold, opensFront } from "./torso";
 
 const LONG = SkirtSchema.parse({ style: "wrap", rise: 30, length: 195, flare: -4, pleats: 0 });
 
@@ -196,5 +196,22 @@ describe("vạt áo người ngồi", () => {
     const { pr, depth } = body(LAP_FLAP + 20);
     const [, , z] = lapFold(pr, depth, lap)([0, LAP_FLAP + 20, 25]);
     expect(z).toBeGreaterThan(25 + LAP_FLAP);
+  });
+
+  it("áo mở vạt gấu dài: không trải vạt, nửa trước dừng ở đường gập, sườn buông tới ghế", () => {
+    const { pr, depth } = body(LAP_FLAP + 20);
+    const f = lapFold(pr, depth, { ...lap, open: true });
+    const [x, y, z] = f([0, LAP_FLAP + 20, 25]);
+    expect([x, z]).toEqual([0, 25]);
+    expect(y).toBeLessThanOrEqual(lap.fold.top + 25 * -0.1 + 1e-9);
+    expect(f([40, LAP_FLAP + 20, 0])[1]).toBe(lap.seat);
+  });
+
+  it("áo mở vạt: `open` của áo khoác phanh vạt, `wrap.open` của áo khoác vạt mở", () => {
+    expect(opensFront({ style: "blazer", open: 18 })).toBe(true);
+    expect(opensFront({ style: "wrap", wrap: WrapSchema.parse({ open: {} }) })).toBe(true);
+    expect(opensFront({ style: "wrap" })).toBe(false);
+    // kiểu không phanh vạt bỏ qua `open`
+    expect(opensFront({ style: "sweater", open: 18 })).toBe(false);
   });
 });

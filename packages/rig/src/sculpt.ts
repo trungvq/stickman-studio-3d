@@ -1,7 +1,7 @@
 import { D, SCULPT_DEPTH, SCULPT_FLARE, SCULPT_HANG_FROM, SCULPT_TEMPLE, SCULPT_TUCK } from './core/constants';
 import { SculptSchema, type Sculpt } from './core/schema';
 import {
-  accentAt, ahogeRings, bangAt, BUN_SEG, cross, CROWN_EASE, crownLat, curlCenters, dot, fromPart, hairline, HANG_EASE, hash, KNOT_RING_3D, knotEast, knotFrame, lockRings, NJ, NK, NT, partPlane, PONY_SEG, recession, RING, rootLat, rowEase, sculptSpikes, SCULPT_STYLES, shellLift, spikeRings, step,
+  accentAt, AHOGE_ROOT, ahogeRings, bangAt, BUN_SEG, cross, CROWN_EASE, crownLat, curlCenters, dot, fromPart, hairline, HANG_EASE, hash, KNOT_RING_3D, knotEast, knotFrame, lockRings, NJ, NK, NT, partPlane, PONY_SEG, recession, RING, rootLat, rowEase, sculptSpikes, SCULPT_STYLES, shellLift, spikeRings, step, wispRings,
 } from './core/sculpt';
 import { onSkull, type Vec3 } from './core/sphere';
 
@@ -76,6 +76,15 @@ const SHELL_FINE = 4;
 const SHELL_ROWS = [...Array.from({ length: 2 * SHELL_FINE }, (_, k) => k / 2), ...Array.from({ length: NJ - SHELL_FINE + 1 }, (_, k) => SHELL_FINE + k)];
 
 /**
+ * Vân tóc ở một đỉnh, docs/12-trang-phuc-3d.md#bề-mặt-tóc: `lon` và `u` (`0` chân tóc → `1` đỉnh) cho vùng bạc,
+ * `[ax, ay]` hướng chia sợi quanh khối, `along` `0` ở ngọn → `1` ở chân sợi, `cells` số sợi quanh một vòng (âm: chỉ sợi bạc)
+ */
+export type HairFlow = [lon: number, u: number, ax: number, ay: number, along: number, cells: number];
+
+/** Số sợi quanh vỏ và mặt rủ; lọn, đuôi, búi tính riêng */
+const SHELL_CELLS = 40;
+
+/**
  * Lưới tóc trong hệ sọ đơn vị (y lên, z ra trước mặt), đầu thẳng: `shell` vỏ và vách chân tóc, `spikes` lọn gai,
  * đuôi ngựa và búi, `hang` mặt rủ, mỗi phần là dãy tam giác; `lines` nét trên mặt vỏ (ngôi, nét cắt, khe búp xoăn).
  */
@@ -86,8 +95,12 @@ export interface SculptMesh {
   /** Như `tone`, cho tam giác `hang`: cột có màu phụ thì cả mặt rủ màu phụ */
   hangTone?: boolean[];
   spikes: Vec3[][];
+  /** Tam giác `spikes` trong quãng `[đầu, cuối)` là tóc con: rủ theo trọng lực như `hang` dưới xích đạo */
+  fall?: [number, number];
   hang: Vec3[][];
   lines: Vec3[][];
+  /** Vân tóc ở từng đỉnh, song song với tam giác của `shell`, `spikes`, `hang` */
+  flow: { shell: HairFlow[][]; spikes: HairFlow[][]; hang: HairFlow[][] };
 }
 
 /**
@@ -102,7 +115,36 @@ export function sculptMesh(raw: Partial<Sculpt>, { cut, accent = false }: { cut?
   const hangFrom = def.hangFrom ?? SCULPT_HANG_FROM;
   const g: Vec3 = [0, -1, 0];
   const up = -1;
-  const out: SculptMesh = { shell: [], spikes: [], hang: [], lines: [] };
+  const out: SculptMesh = { shell: [], spikes: [], hang: [], lines: [], flow: { shell: [], spikes: [], hang: [] } };
+  const curls = def.curls;
+  // sợi toả từ xoáy trên đỉnh sau, tóc buộc thì từ chỗ buộc: hướng quanh xoáy chia sợi
+  const whorl = def.pony || def.bun ? onSkull(s.tieLon, s.tie) : onSkull(AHOGE_ROOT[0], AHOGE_ROOT[1]);
+  const e1 = (() => {
+    const e = cross([0, 1, 0], whorl);
+    const k = Math.hypot(...e);
+    return k > 1e-3 ? (e.map((v) => v / k) as Vec3) : ([1, 0, 0] as Vec3);
+  })();
+  const e2 = cross(whorl, e1);
+  /** Vân của đỉnh trên sọ theo chỗ của nó: sợi toả từ xoáy */
+  const flowAt = (p: Vec3, cells = curls ? -SHELL_CELLS : SHELL_CELLS): HairFlow => {
+    const r = Math.hypot(...p) || 1;
+    const lon = Math.atan2(p[0], p[2]) / D;
+    const lat = Math.asin(Math.max(-1, Math.min(1, p[1] / r))) / D;
+    const low = rootLat(s, lon);
+    const high = crownLat(s, lon, low);
+    const u = Math.max(0, Math.min(1, (lat - low) / Math.max(1, high - low)));
+    // tóc rủ: sợi đi liền từ ngọn mặt rủ (`0`) qua chỗ rời sọ (`0.5`) lên đỉnh
+    const fall = hanging ? step(hangFrom - (def.hangEase ?? HANG_EASE), hangFrom, Math.abs(lon)) : 0;
+    return [lon, u, dot(p, e1), dot(p, e2), u + (0.5 - 0.5 * u) * fall, cells];
+  };
+  /** Vân của đỉnh đã ghi lúc dựng (lọn, đuôi, búi, mặt rủ); đỉnh không ghi lấy theo chỗ trên sọ */
+  const flows = new Map<Vec3, HairFlow>();
+  /** Đỉnh trên vòng tiết diện thứ `r` của `RING` (hay `n`) đỉnh, `v` từ chân (`0`) tới ngọn (`1`); mũi một đỉnh không có hướng */
+  const tag = (p: Vec3, r: number, n: number, v: number, cells: number) => {
+    const [lon, u] = flowAt(p);
+    const a = (r / n) * 2 * Math.PI;
+    flows.set(p, [lon, u, n ? Math.cos(a) : 0, n ? Math.sin(a) : 0, 1 - v, cells]);
+  };
   /** Tam giác quay mặt ra xa `ref` (mặc định tâm sọ): viền vỏ ngược và bóng cần pháp tuyến ra ngoài */
   const tri = (to: Vec3[][], t: Vec3[], ref: Vec3 = [0, 0, 0]) => {
     const [a, b, c] = t;
@@ -163,23 +205,24 @@ export function sculptMesh(raw: Partial<Sculpt>, { cut, accent = false }: { cut?
   if (accent) out.tone = tone;
 
   /** Ống từ các vòng tiết diện, phần tử cuối là mũi: nắp chân, thân, chóp */
-  const tube = (rings: Vec3[][]) => {
+  const tube = (rings: Vec3[][], cells: number, to = out.spikes) => {
     if (cut?.(mid(rings[0]))) return;
+    rings.forEach((ring, m) => ring.forEach((p, r) => tag(p, r, ring.length > 1 ? ring.length : 0, m / (rings.length - 1), cells)));
     const tip = rings[rings.length - 1][0];
-    for (let r = 1; r + 1 < RING; r++) tri(out.spikes, [rings[0][0], rings[0][r], rings[0][r + 1]], tip);
+    for (let r = 1; r + 1 < RING; r++) tri(to, [rings[0][0], rings[0][r], rings[0][r + 1]], tip);
     for (let m = 0; m + 1 < rings.length; m++) {
       const c = mid(rings[m]);
       for (let r = 0; r < RING; r++) {
         const [a, b] = [rings[m][r], rings[m][(r + 1) % RING]];
         const next = rings[m + 1];
-        if (next.length === 1) tri(out.spikes, [a, b, next[0]], c);
-        else quad(out.spikes, [a, b, next[(r + 1) % RING], next[r]], c);
+        if (next.length === 1) tri(to, [a, b, next[0]], c);
+        else quad(to, [a, b, next[(r + 1) % RING], next[r]], c);
       }
     }
   };
-  for (const [k, base, arch] of sculptSpikes(s)) tube(spikeRings(s, k, base, arch));
-  if (s.spike > 0) for (const k of def.locks ?? []) tube(lockRings(s, k));
-  for (const rings of ahogeRings(s)) tube(rings);
+  for (const [k, base, arch] of sculptSpikes(s)) tube(spikeRings(s, k, base, arch), 4);
+  if (s.spike > 0) for (const k of def.locks ?? []) tube(lockRings(s, k), Math.max(4, Math.round(k[5] * 40)));
+  for (const rings of ahogeRings(s)) tube(rings, 4);
 
   if (hanging) {
     const fwd: Vec3 = [0, 0, 1];
@@ -192,6 +235,7 @@ export function sculptMesh(raw: Partial<Sculpt>, { cut, accent = false }: { cut?
       const radial = root.map((v, d) => v - along * g[d]) as Vec3;
       const n = Math.hypot(...radial) || 1;
       const outward = radial.map((v, d) => v - (1 - SCULPT_DEPTH) * dot(radial, fwd) * fwd[d]);
+      const [, , ax, ay] = flowAt(root);
       return Array.from({ length: NK + 1 }, (_, k) => {
         const v = k / NK;
         const d = (len - along) * v;
@@ -202,7 +246,9 @@ export function sculptMesh(raw: Partial<Sculpt>, { cut, accent = false }: { cut?
         const m = g.map((gd, i) => gd * d + outward[i] * fl) as Vec3;
         const ahead = dot(root, fwd) + dot(m, fwd);
         const tuck = ahead > 0 ? -ahead * SCULPT_TUCK * (1 - (1 - v) ** 2) : 0;
-        return root.map((r, i) => r + m[i] + fwd[i] * tuck) as Vec3;
+        const p = root.map((r, i) => r + m[i] + fwd[i] * tuck) as Vec3;
+        flows.set(p, [lon, 0, ax, ay, 0.5 * (1 - v), curls ? -SHELL_CELLS : SHELL_CELLS]);
+        return p;
       });
     };
     const hung = cols.map((c) => (c.hang ? { outer: sheet(c.shell[0], c.lon), inner: sheet(c.skin, c.lon) } : undefined));
@@ -224,6 +270,9 @@ export function sculptMesh(raw: Partial<Sculpt>, { cut, accent = false }: { cut?
     }
     if (accent) out.hangTone = hangTone;
   }
+  const fall = out.spikes.length;
+  for (const rings of wispRings(s)) tube(rings, Math.max(3, Math.round(s.wispWidth * 50)));
+  if (out.spikes.length > fall) out.fall = [fall, out.spikes.length];
 
   hairLines(s, out.lines);
 
@@ -235,11 +284,17 @@ export function sculptMesh(raw: Partial<Sculpt>, { cut, accent = false }: { cut?
       return k > 1e-3 ? (v.map((a) => a / k) as Vec3) : alt;
     };
     const rings: Vec3[][] = [];
-    const ring = (c: Vec3, u: Vec3, w: Vec3, r: number, flat = 1) =>
+    const count = def.pony ? PONY_SEG : BUN_SEG;
+    const ring = (c: Vec3, u: Vec3, w: Vec3, r: number, flat = 1) => {
+      const v = rings.length / count;
       rings.push(Array.from({ length: KNOT_RING_3D }, (_, i) => {
         const a = (i / KNOT_RING_3D) * 2 * Math.PI;
-        return c.map((v, d) => v + (u[d] * Math.cos(a) + w[d] * Math.sin(a) * flat) * r) as Vec3;
+        const p = c.map((x, d) => x + (u[d] * Math.cos(a) + w[d] * Math.sin(a) * flat) * r) as Vec3;
+        const [lon, height] = flowAt(p);
+        flows.set(p, [lon, height, Math.cos(a), Math.sin(a), def.pony ? 1 - v : v, def.pony ? 16 : 20]);
+        return p;
       }));
+    };
     if (def.pony) {
       const [w0, arch, flat] = def.pony;
       const width = w0 * s.knotSize;
@@ -280,8 +335,11 @@ export function sculptMesh(raw: Partial<Sculpt>, { cut, accent = false }: { cut?
     }
     for (const end of [rings[0], rings[rings.length - 1]]) {
       const c = mid(end);
+      const f = flows.get(end[0])!;
+      flows.set(c, [f[0], f[1], 0, 0, f[4], f[5]]);
       for (let r = 0; r < KNOT_RING_3D; r++) tri(out.spikes, [c, end[r], end[(r + 1) % KNOT_RING_3D]], mid(rings[Math.floor(rings.length / 2)]));
     }
   }
+  for (const k of ['shell', 'spikes', 'hang'] as const) out.flow[k] = out[k].map((t) => t.map((p) => flows.get(p) ?? flowAt(p)));
   return out;
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { act, type Acting } from './act';
 import { cladHand, CLAD_TAPER, cladThigh, roots3 } from './core/act3';
-import { RIG } from './core/constants';
+import { RIG, SKIRT_EASE } from './core/constants';
 import { DEFAULT_WALK, walkPose } from './core/walk';
 import { defaultCharacter, limbWidths, parseCharacter, SkirtSchema, type CharacterData, type Skirt } from './core/schema';
 import type { Figure } from './stickman';
@@ -283,5 +283,83 @@ describe('váy dựng khối', () => {
               }
           expect(worst, `${clad ? 'mặc đồ' : 'người que'}, ${pose}, thân ${torso}°`).toBeLessThan(0.5);
         }
+  });
+});
+
+describe('váy ôm bụng phệ', () => {
+  /** Khoảng `v` (hệ váy) ra ngoài khối lồi váy, px; âm là trong khối */
+  const beyond = (mesh: THREE.Mesh, v: THREE.Vector3) => {
+    const pos = mesh.geometry.attributes.position, idx = mesh.geometry.index!;
+    const local = mesh.worldToLocal(v.clone());
+    let worst = -Infinity;
+    for (let i = 0; i < idx.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((j) => new THREE.Vector3().fromBufferAttribute(pos, idx.getX(i + j)));
+      worst = Math.max(worst, new THREE.Triangle(a, b, c).getNormal(new THREE.Vector3()).dot(local.clone().sub(a)));
+    }
+    return worst * 100;
+  };
+  const bau = (skirt: Partial<Skirt>) => {
+    const c = skirted(skirt, true);
+    c.pieces.torso = { ...c.pieces.torso, src: 'sculpt', garment: { style: 'polo', hem: 30, belly: 24, bellySide: 0.15 } as never };
+    return c;
+  };
+  const ngoi: Acting = {
+    pose: { al: [0, 0, 0, 0], ar: [0, 0, 0, 0], ll: [90, -90, 0], lr: [90, -90, 0], torso: 3, head: [0, 0, 0], stretch: [1, 1, 1, 1, 1, 1, 1, 1], lift: { ll: true, lr: true } },
+    world: { hip: [0, -100, 0], yaw: 1, s: 1, seated: true },
+    mouth: 'closed', brow: 'neutral', eyes: 'open',
+  };
+  async function dung(c: CharacterData, seated: boolean) {
+    const { fromCharacter } = await import('./stickman');
+    const p = fromCharacter(c as unknown as Parameters<typeof fromCharacter>[0], { seated });
+    act(p, seated ? ngoi : rest());
+    p.root.traverse((o) => o.userData.bend?.());
+    p.root.updateMatrixWorld(true);
+    return { p, mesh: p.skirt!.group.children[0] as THREE.Mesh, torso: p.spine.children[0] as THREE.Mesh };
+  }
+
+  it('bụng dưới cạp nằm trong váy, mặt trước váy ôm sát bụng, đứng và ngồi', async () => {
+    for (const rise of [76, 50, 18])
+      for (const seated of [false, true]) {
+        const name = `rise ${rise}, ${seated ? 'ngồi' : 'đứng'}`;
+        const c = bau({ rise, length: 95, flare: 6, pleats: 0 });
+        // thân áo dừng ở cạp: đo bụng trên thân cùng áo không váy, người đứng (hệ thân như nhau), tới ngay dưới hông (gấu áo
+        // sơ mi loe ra không tính) hay mặt ghế, giữa bụng (hông dưới cạp cao
+        // không vẽ: khối thân dừng ở cạp)
+        const bare = structuredClone(c);
+        bare.pieces.hem = { ...bare.pieces.hem, src: 'none' };
+        const { fromCharacter } = await import('./stickman');
+        const torso = fromCharacter(bare as unknown as Parameters<typeof fromCharacter>[0]).spine.children[0] as THREE.Mesh;
+        const { p, mesh } = await dung(c, seated);
+        const yW = -rise * c.rig.height, floor = seated ? (p.skirt!.opts.legW / 2) - 2 : 10;
+        const pos = torso.geometry.attributes.position;
+        let out = 0, front = -Infinity;
+        for (let i = 0; i < pos.count; i++) {
+          const v = new THREE.Vector3().fromBufferAttribute(pos, i), y = -v.y * 100;
+          if (y <= yW + 0.01 || y > floor || v.z <= 0 || Math.abs(v.x * 100) > 20) continue;
+          const d = beyond(mesh, p.spine.localToWorld(v.clone()));
+          out = Math.max(out, d);
+          // mặt trước bụng ngay dưới cạp: váy không phồng xa bụng
+          if (Math.abs(v.x * 100) < 4 && v.z > 0 && y < yW + 15) front = Math.max(front, d);
+        }
+        // vòng bụng của váy dựng theo bụng phệ trên bề sâu thân ở cạp: thân sâu thêm dần xuống hông vài px
+        expect(out, name).toBeLessThan(SKIRT_EASE + 1);
+        expect(front, name).toBeGreaterThan(-(SKIRT_EASE + 3));
+      }
+  });
+
+  it('cạp thấp hơn hông, người ngồi: lưng váy chạm đáy thân áo, không hở khe', async () => {
+    const c = bau({ rise: -30, length: 95, flare: 6, pleats: 0 });
+    const { p, mesh, torso } = await dung(c, true);
+    /** Độ cao (px, y xuống, hệ thân) cao nhất của khối váy / thấp nhất của thân ở giữa lưng */
+    const lung = (m: THREE.Mesh, pick: (a: number, b: number) => number, start: number) => {
+      const pos = m.geometry.attributes.position;
+      let y = start;
+      for (let i = 0; i < pos.count; i++) {
+        const s = p.spine.worldToLocal(m.localToWorld(new THREE.Vector3().fromBufferAttribute(pos, i)));
+        if (s.z < 0 && Math.abs(s.x) < 0.08) y = pick(y, -s.y * 100);
+      }
+      return y;
+    };
+    expect(lung(mesh, Math.min, Infinity)).toBeLessThanOrEqual(lung(torso, Math.max, -Infinity) + 1);
   });
 });

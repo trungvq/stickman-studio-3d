@@ -4,11 +4,11 @@ import { buildSockets, dress, headFit, newGear, type Carrying, type EquipState, 
 import { D, DEFAULT_FACE, LIMB_CURVE } from './core/constants';
 import type { FaceState } from './core/types';
 import { faceRig, type FaceRig, type FaceShape } from './face';
-import { apronTie, clothMaterial, paint, sculptHipHem, sculptSkirt, sculptTorso, skinLook, type HemLeg, type SkirtOptions } from './garment';
+import { apronTie, clothMaterial, fabricLook, paint, RIB_TRIM, sameColor, sculptHipHem, sculptSkirt, sculptTorso, skinLook, trimColor, type HemLeg, type SkirtOptions } from './garment';
 import { glassesMesh } from './glasses';
 import { INK, toThree, type Vec3 } from './khoi';
 import { hullMaterial, npr } from './npr';
-import { sculptMesh } from './sculpt';
+import { sculptMesh, type HairFlow } from './sculpt';
 import { equipCharacter, limbWidths, wornPalette, type CharacterData, type Drape, type Earrings, type Equip, type PieceKey, type Garment, type Glasses, type Hat, type Necklace, type Pin, type Sculpt, type Shades, type Skirt } from './core/schema';
 import { hatFit, hatMesh, hatSpec, insideHat, pinMesh, pressHair } from './core/hat';
 import { earringMesh } from './core/jewelry';
@@ -16,8 +16,8 @@ import { BONES3, bones3, CLAD_TAPER, cladHand, cladThigh, roots3, SLEEVE_EASE, s
 import { blushLevel, humanEyeBox, chibiShape, lookStep, mouthStep } from './core/face';
 import { wornSkirt } from './core/skirtShape';
 import { hangsFromHip, matchWrap } from './core/hem';
-import { humanNeckWidth, NECK_BEND } from './core/torso';
-import { setBluntSideburn } from './core/sculpt';
+import { GARMENT_STYLES, garmentOf, humanNeckWidth, NECK_BEND, opensFront } from './core/torso';
+import { greyWeight, hairLook, setBluntSideburn, type HairLook } from './core/sculpt';
 import { FACE_R, HUMAN_HEAD, humanHair, humanShell, humanSkull, setHeadShape, SKULL3 } from './core/humanHead';
 import type { GlassesFace } from './core/glasses';
 import { Ankle, earGroup, handRig, humanHeadGeometry, NECK_COLS, neckGeometry, noseGeometry, pelvisGeometry, shoeMesh, type Hand } from './human';
@@ -389,24 +389,36 @@ function hangHair(p: Vec3): Vec3 {
  * Tóc dựng khối của rig (`pieces.hair.sculpt` trong JSON nhân vật), lưới hệ sọ đơn vị phóng theo khối đầu. Đầu `human`:
  * vỏ và nét trên vỏ dời theo sọ giữ bề dày (`humanShell`), lọn và búi theo `humanHair`, mặt rủ theo `hangHair`.
  */
-function sculptHair(head: THREE.Object3D, sculpt: Partial<Sculpt>, color: string, human: boolean, hat?: SculptHat, accent?: string) {
+function sculptHair(head: THREE.Object3D, sculpt: Partial<Sculpt>, color: string, human: boolean, hat?: SculptHat, accent?: string, look?: Partial<HairLook>) {
   const mesh = sculptMesh(sculpt, { cut: hat?.cut, accent: !!accent });
   if (human || hat?.press) {
     const press = hat?.press ?? ((p: Vec3) => p);
     const bend = (p: number[]) => (human ? humanHair(press(p as Vec3)) : press(p as Vec3));
     const shell = (p: number[]) => (human ? humanShell(press(p as Vec3)) : press(p as Vec3));
     const hang = (p: number[]) => (human ? hangHair(press(p as Vec3)) : press(p as Vec3));
-    for (const tris of [mesh.shell, mesh.spikes, mesh.hang]) tris.forEach((t, i) => (tris[i] = t.map(tris === mesh.hang ? hang : tris === mesh.shell ? shell : bend) as typeof t));
+    // tóc con dưới xích đạo: theo mặt đầu như lọn nhưng không thu vào hơn mặt rủ theo bề ngang, nên ngọn không móc vào cằm
+    const drop = (p: number[]) => {
+      const a = bend(p);
+      if (p[1] >= 0) return a;
+      const b = hang(p), h = Math.hypot(p[0], p[2]) || 1;
+      const k = Math.max(0, ((b[0] - a[0]) * p[0] + (b[2] - a[2]) * p[2]) / h);
+      return [a[0] + (k * p[0]) / h, a[1], a[2] + (k * p[2]) / h];
+    };
+    const [f0, f1] = mesh.fall ?? [0, 0];
+    for (const tris of [mesh.shell, mesh.spikes, mesh.hang]) tris.forEach((t, i) => (tris[i] = t.map(tris === mesh.hang ? hang : tris === mesh.shell ? shell : i >= f0 && i < f1 ? drop : bend) as typeof t));
     mesh.lines.forEach((l, i) => (mesh.lines[i] = l.map(shell) as typeof l));
   }
   // vỏ ngược đánh nhau độ sâu với sọ ngay dưới và bị vỏ tóc che ở lọn nằm sát: nét bóng dáng vẽ ở hậu kỳ
   // màu phụ: một vật liệu màu theo đỉnh, nên chỗ giáp hai màu không có nét như hai vật
-  const mat = npr({ color: accent ? '#ffffff' : color, stipple: 0.05, stippleScale: 5, soft: 0.6, doubleSided: true, ink: 0.022, tint: !!accent });
+  const lk = hairLook(look);
+  const surface = lk.strands > 0 || lk.grey > 0;
+  const hair = surface ? { strands: lk.strands, grey: lk.grey, greyColor: lk.greyColor } : undefined;
+  const mat = npr({ color: accent ? '#ffffff' : color, stipple: 0.05, stippleScale: 5, soft: 0.6, doubleSided: true, ink: 0.022, tint: !!accent, ...(hair && { hair }) });
   const [c0, c1] = [new THREE.Color(color), new THREE.Color(accent ?? color)];
-  for (const tris of [mesh.shell, mesh.spikes, mesh.hang]) {
+  for (const [tris, flow] of [[mesh.shell, mesh.flow.shell], [mesh.spikes, mesh.flow.spikes], [mesh.hang, mesh.flow.hang]] as const) {
     if (!tris.length) continue;
     const tone = accent ? tris.map((_, i) => ((tris === mesh.shell ? mesh.tone : tris === mesh.hang ? mesh.hangTone : undefined)?.[i] ? c1 : c0)) : undefined;
-    const g = new THREE.Group(), m = new THREE.Mesh(skullGeometry(tris, tone), mat);
+    const g = new THREE.Group(), m = new THREE.Mesh(skullGeometry(tris, tone, surface ? { flow, greyAt: lk.greyAt } : undefined), mat);
     m.castShadow = true;
     m.userData.hair = tris === mesh.shell ? 'shell' : tris === mesh.spikes ? 'spikes' : 'hang';
     head.add(g.add(m));
@@ -414,8 +426,11 @@ function sculptHair(head: THREE.Object3D, sculpt: Partial<Sculpt>, color: string
   inkLines(head, mesh.lines, 0.012);
 }
 
-/** Lưới từ tam giác của hệ sọ đơn vị, phóng theo khối đầu như tóc; `tone` là màu từng tam giác (thuộc tính `tint`) */
-function skullGeometry(tris: Vec3[][], tone?: THREE.Color[]) {
+/**
+ * Lưới từ tam giác của hệ sọ đơn vị, phóng theo khối đầu như tóc; `tone` là màu từng tam giác (thuộc tính `tint`), `hair`
+ * là vân từng đỉnh ra thuộc tính `hairFlow`, `hairGrey` cho vật liệu `npr({ hair })`
+ */
+function skullGeometry(tris: Vec3[][], tone?: THREE.Color[], hair?: { flow: readonly HairFlow[][]; greyAt: HairLook['greyAt'] }) {
   const pos = new Float32Array(tris.length * 9);
   tris.forEach((t, i) => t.forEach((p, k) => pos.set(p, i * 9 + k * 3)));
   let geo = new THREE.BufferGeometry();
@@ -424,6 +439,15 @@ function skullGeometry(tris: Vec3[][], tone?: THREE.Color[]) {
     const col = new Float32Array(tris.length * 9);
     tone.forEach((c, i) => [0, 1, 2].forEach((k) => col.set([c.r, c.g, c.b], i * 9 + k * 3)));
     geo.setAttribute('tint', new THREE.BufferAttribute(col, 3));
+  }
+  if (hair) {
+    const a = new Float32Array(tris.length * 12), w = new Float32Array(tris.length * 3);
+    hair.flow.forEach((t, i) => t.forEach(([lon, u, ax, ay, along, cells], k) => {
+      a.set([ax, ay, along, cells], i * 12 + k * 4);
+      w[i * 3 + k] = greyWeight(hair.greyAt, lon, u);
+    }));
+    geo.setAttribute('hairFlow', new THREE.BufferAttribute(a, 4));
+    geo.setAttribute('hairGrey', new THREE.BufferAttribute(w, 1));
   }
   geo = mergeVertices(geo);
   geo.computeVertexNormals();
@@ -641,6 +665,8 @@ export interface StickmanOptions {
   hairColor?: string;
   /** `pieces.hair.accent`: màu phụ của tóc dựng khối, vùng theo `accentTo` / `accentFrom` */
   hairAccent?: string;
+  /** Bề mặt tóc dựng khối (`pieces.hair.strands`, `grey`…), trường bỏ trống lấy `HAIR_LOOK` */
+  hairLook?: Partial<HairLook>;
   /** `pieces.crown.hat`: mũ dựng khối, màu `hatColor` (bỏ trống là màu áo) */
   hat?: Partial<Hat>;
   hatColor?: string;
@@ -765,8 +791,10 @@ function stickmanBuild(o: StickmanOptions): Figure {
   // tạp dề mặc ngoài quần: thân áo, vạt áo người ngồi và khối hông như không có váy
   const dressed = skirt?.style === 'apron' ? undefined : skirt;
   const trouserColor = o.trouserColor ?? '#1a1a1a';
-  const cloth = vest ? clothMaterial(LIMB_SIL) : undefined;
-  const lap = seated ? (dressed ? { seat: -dressed.rise * rig.height } : { seat: seatAt, fold: { top: -(thighTop + 1), dir: [-0.1, 1] as [number, number] } }) : undefined;
+  // vân vải của thân áo (`garment.fabric`): tay áo cùng màu chung vật liệu với thân, vân theo `fabric.sleeve`
+  const bodyLook = garment?.fabric && fabricLook(garment.fabric, color);
+  const cloth = vest ? clothMaterial(LIMB_SIL, false, bodyLook) : undefined;
+  const lap = seated ? (dressed ? { seat: Math.min(-dressed.rise * rig.height, seatAt) } : { seat: seatAt, fold: { top: -(thighTop + 1), dir: [-0.1, 1] as [number, number] }, open: opensFront(garment) }) : undefined;
   const body = sculptTorso(spine, { garment, rig, color, accent, skin, trouser: dressed ? skirtColor : trouserColor, ink: INK, arm: at.room, lap, ...((o.drape || o.shades || o.necklace) && { neck: { drape: o.drape, shades: o.shades, necklace: o.necklace, color: o.drapeColor ?? color } }), ...(clad && { sil: LIMB_SIL }), ...(dressed && { tuck: -dressed.rise * rig.height }), cloth, human: human ? humanNeckWidth(B.headWidth) : undefined, ...(vest && { armhole: sleeveColor }) });
   // khối thân áo là mảnh đầu tiên: `collide` lấy hộp thân từ nó
   spine.children[0].userData.torso = true;
@@ -841,7 +869,7 @@ function stickmanBuild(o: StickmanOptions): Figure {
     head.add(g);
   }
   const hat = o.hat ? sculptHat(head, o.hat, hair, o.hatColor ?? color, human) : undefined;
-  if (hair) sculptHair(head, hair, hairColor, human, hat, o.hairAccent);
+  if (hair) sculptHair(head, hair, hairColor, human, hat, o.hairAccent, o.hairLook);
   if (o.pin) sculptPin(head, o.pin, hair, human, o.pinColor ?? '#3a2a22', o.pinBead ?? o.pinColor ?? '#3a2a22');
   if (o.earrings) sculptEarrings(head, o.earrings, human);
   if (human) {
@@ -910,7 +938,13 @@ function stickmanBuild(o: StickmanOptions): Figure {
     const { shoeColor = '#2b2623', shoeStyle = 'plain', sleeveLength = 1, trouserLength = 1, sleeveFlare = 0 } = o;
     const soleColor = o.soleColor ?? shoeFit(shoeStyle, 0).S.soleColor ?? new THREE.Color(shoeColor).multiplyScalar(0.55).getStyle();
     // tay áo loe: ống phủ hở miệng nhìn được lòng trong, đĩa lót tối hơn lùi trong miệng
-    const flare = sleeveFlare > 0 && { cover: cloth ? clothMaterial(LIMB_SIL, true) : npr({ color: sleeveColor, stipple: 0.05, stippleScale: 3, soft: 1, ink: LIMB_SIL, doubleSided: true }), lining: npr({ color: new THREE.Color(sleeveColor).multiplyScalar(0.45).getStyle(), stipple: 0, soft: 1, ink: LIMB_SIL }), grow: sleeveFlare / 100, gap: limbR(sleeveWidth) };
+    // tay áo cùng màu thân áo có vân: chung vật liệu vân với thân (vai liền), vân bật theo `fabric.sleeve`; tay áo khác màu
+    // (gilê) dùng vật liệu vải chung, tắt vân
+    const sleeveLook = bodyLook && (cloth || sameColor(sleeveColor, color)) ? bodyLook : undefined;
+    const sleeveFab = sleeveLook && { r: limbR(sleeveWidth) * 100, on: !cloth && garment!.fabric!.sleeve };
+    const flare = sleeveFlare > 0 && { cover: cloth ? clothMaterial(LIMB_SIL, true, bodyLook) : npr({ color: sleeveColor, stipple: 0.05, stippleScale: 3, soft: 1, ink: LIMB_SIL, doubleSided: true, ...(sleeveLook && { fabric: sleeveLook }) }), lining: npr({ color: new THREE.Color(sleeveColor).multiplyScalar(0.45).getStyle(), stipple: 0, soft: 1, ink: LIMB_SIL }), grow: sleeveFlare / 100, gap: limbR(sleeveWidth) };
+    // cổ tay bo dệt gân của kiểu (`bomber`): tay áo cùng màu thân
+    const cuffMat = GARMENT_STYLES[garmentOf(garment).style].cuff === 'trim' && sameColor(sleeveColor, color) ? npr({ color: trimColor(garment, color), stipple: 0.05, stippleScale: 3, soft: 1, ink: LIMB_SIL, fabric: fabricLook(RIB_TRIM, trimColor(garment, color)) }) : undefined;
     const thigh = thighR / 100;
     pelvis(spine, body, at.hip, thigh, tone(dressed ? skirtColor : trouserColor));
     const legTaper = [thigh / limbR(trouserWidth), CLAD_TAPER.leg[1], CLAD_TAPER.leg[2]] as const;
@@ -918,7 +952,7 @@ function stickmanBuild(o: StickmanOptions): Figure {
     for (const s of SIDES) {
       // tay áo loe ép phẳng phía thân: `bendLimb` đặt hướng vào trục thân ở hệ vai, khuỷu
       if (flare) seg(arms[s].shoulder).userData.side = s;
-      cladLimb(seg(arms[s].shoulder), seg(arms[s].elbow), [B.upperArm, B.foreArm], [CLAD_TAPER.arm[0] * (1 + bicep), CLAD_TAPER.arm[1], CLAD_TAPER.arm[2]], cloth ?? tone(sleeveColor), limbSkin, sleeveLength, true, flare || undefined, cloth && sleeveColor);
+      cladLimb(seg(arms[s].shoulder), seg(arms[s].elbow), [B.upperArm, B.foreArm], [CLAD_TAPER.arm[0] * (1 + bicep), CLAD_TAPER.arm[1], CLAD_TAPER.arm[2]], cloth ?? (sleeveLook ? npr({ color: sleeveColor, stipple: 0.05, stippleScale: 3, soft: 1, ink: LIMB_SIL, fabric: sleeveLook }) : tone(sleeveColor)), limbSkin, sleeveLength, true, flare || undefined, cloth && sleeveColor, sleeveFab || undefined, cuffMat);
       cladLimb(seg(legs[s].hip), seg(legs[s].knee), [B.thigh, B.shin], legTaper, tone(trouserColor), legSkin, trouserLength, false);
       const { k, long } = cladHand(sleeveWidth, rig.stroke, B.foreArm * 100);
       hands[s] = handRig(s, k, long, lod === 'low');
@@ -971,13 +1005,31 @@ function stickmanBuild(o: StickmanOptions): Figure {
 }
 
 /**
+ * Thuộc tính `fabric` của ống chi (`tube`): góc quanh ống, px dọc chi từ `v0` tới `v1`, bán kính `r` px (âm: ống không có trước
+ * sau); `on: false` tắt vân trên ống mà vẫn chung vật liệu vân với thân
+ */
+function tubeFabric(geo: THREE.BufferGeometry, r: number, v0: number, v1: number, on: boolean) {
+  const [cap, m, n] = geo.userData.limb as Quality['limb'], rings = 2 * cap + n + 1;
+  const a = new Float32Array(rings * m * 4);
+  if (on)
+    for (let k = 0; k < rings; k++) {
+      const v = k < cap ? v0 : k > cap + n ? v1 : v0 + ((v1 - v0) * (k - cap)) / n;
+      for (let j = 0; j < m; j++) {
+        const t = (2 * Math.PI * j) / m;
+        a.set([Math.cos(t), Math.sin(t), v, -r], 4 * (k * m + j));
+      }
+    }
+  geo.setAttribute('fabric', new THREE.BufferAttribute(a, 4));
+}
+
+/**
  * Đoạn chi `upper` → `lower` của người `clad` (dài `L1`, `L2`): ống tô màu có vỏ viền, thon theo `taper` (bán kính ở gốc,
  * khớp giữa, ngọn, nhân `userData.r`). `f` phần chi từ gốc phủ `cover`, còn lại `skin`; phủ hết thì `cuff` thêm cổ tay áo.
  * `tint`: `cover` là vật liệu vải chung (`clothMaterial`), lưới phủ tô màu ấy.
  * `flare`: tay áo loe — ống phủ `flare.cover` rộng dần thêm tới `flare.grow` ở miệng, khe nét `flare.gap`, miệng hở có đĩa lót
  * `flare.lining`, tay trong là da.
  */
-function cladLimb(upper: THREE.Mesh, lower: THREE.Mesh, [L1, L2]: [number, number], taper: readonly [number, number, number], cover: THREE.Material, skin: THREE.Material, f: number, cuff: boolean, flare?: { cover: THREE.Material; lining: THREE.Material; grow: number; gap: number }, tint?: string) {
+function cladLimb(upper: THREE.Mesh, lower: THREE.Mesh, [L1, L2]: [number, number], taper: readonly [number, number, number], cover: THREE.Material, skin: THREE.Material, f: number, cuff: boolean, flare?: { cover: THREE.Material; lining: THREE.Material; grow: number; gap: number }, tint?: string, fabric?: { r: number; on: boolean }, cuffMat?: THREE.Material) {
   upper.userData.taper = [taper[0], taper[1]];
   // gốc đùi to nằm trong khối hông: mút tròn đủ cỡ thì chĩa ra sau xuyên váy khi ngồi
   if (!cuff) upper.userData.root = THIGH_ROOT;
@@ -985,10 +1037,12 @@ function cladLimb(upper: THREE.Mesh, lower: THREE.Mesh, [L1, L2]: [number, numbe
   const full = f >= 0.999 && !flare;
   // khuỷu, gối: hai ống chồng mút lên nhau, nét bóng dáng hậu kỳ coi cả chi là một vật
   const chain = upper.id;
+  const span = (m: THREE.Mesh, u0: number, u1: number): [number, number] => (m === upper ? [u0 * L1, u1 * L1] : [L1 + u0 * L2, L1 + u1 * L2]).map((v) => v * 100) as [number, number];
   for (const m of [upper, lower]) {
     m.userData.inkChain = chain;
     m.material = full ? cover : skin;
     if (full && tint) paint(m.geometry, tint);
+    if (full && fabric) tubeFabric(m.geometry, fabric.r, ...span(m, 0, 1), fabric.on);
     const h = new THREE.Mesh(m.geometry, limbHull);
     h.userData.noShadow = true;
     m.add(h);
@@ -996,6 +1050,8 @@ function cladLimb(upper: THREE.Mesh, lower: THREE.Mesh, [L1, L2]: [number, numbe
   const add = (m: THREE.Mesh, u0: number, u1: number, rim: number, flat: number, more: Partial<Cover> = {}, mat = cover, hull = true) => {
     const geo = tube(m.geometry.userData.limb), c = new THREE.Mesh(geo, mat);
     if ((mat === cover || mat === flare?.cover) && tint) paint(geo, tint);
+    if ((mat === cover || mat === flare?.cover) && fabric) tubeFabric(geo, fabric.r, ...span(m, u0, u1), fabric.on);
+    if (mat === cuffMat) tubeFabric(geo, 1.1 * (fabric?.r ?? 8), ...span(m, u0, u1), true);
     // tay áo loe chung khe nét với thân áo: mép tay áo trên thân có nét theo khe sâu cỡ bán kính ống như ống tay
     if (mat === flare?.cover) c.userData.inkGap = flare.gap;
     if (m.userData.inkU) c.userData.inkU = m.userData.inkU;
@@ -1020,12 +1076,17 @@ function cladLimb(upper: THREE.Mesh, lower: THREE.Mesh, [L1, L2]: [number, numbe
     if (d >= L1) add(lower, 0, uEnd, 1, 1, { k, grow: [g(L1), g(d)], open: true, hug: true }, flare.cover);
     add(end, 0, uEnd, 1, 0, { k, grow: [0, g(d)], disk: 0.02, hug: true }, flare.lining, false);
   } else if (full) {
-    if (cuff) add(lower, 0.84, 1, 1, 0.3);
+    if (cuff) add(lower, 0.84, 1, 1, 0.3, {}, cuffMat ?? cover);
   } else if (d > 0.02) {
     if (d < L1 - 0.03) add(upper, 0, d / L1, 1.12, 0.3);
     else {
       add(upper, 0, 1, 1, 1);
-      if (d > L1 + 0.03) add(lower, 0, Math.min(1, (d - L1) / L2), 1.12, 0.3);
+      if (d > L1 + 0.03) {
+        const u = Math.min(1, (d - L1) / L2);
+        add(lower, 0, u, 1.12, 0.3);
+        // cổ tay bo: ống ngắn ôm ngoài miệng tay áo
+        if (cuff && cuffMat && u > 0.3) add(lower, u - 0.16, u, 1.05, 0.3, { k: 1.16 }, cuffMat);
+      }
     }
   }
 }
@@ -1219,6 +1280,8 @@ function mergeStatic(j: THREE.Object3D) {
       g.setAttribute('position', src.attributes.position.clone());
       g.setAttribute('normal', src.attributes.normal.clone());
       if (src.attributes.tint && (mat as THREE.ShaderMaterial).defines?.USE_TINT !== undefined) g.setAttribute('tint', src.attributes.tint.clone());
+      if ((mat as THREE.ShaderMaterial).defines?.HAIR !== undefined) for (const k of ['hairFlow', 'hairGrey']) g.setAttribute(k, src.attributes[k].clone());
+      if ((mat as THREE.ShaderMaterial).defines?.FABRIC !== undefined) g.setAttribute('fabric', src.attributes.fabric.clone());
       return g.applyMatrix4(inv.clone().multiply(m.matrixWorld));
     });
     const merged = new THREE.Mesh(mergeGeometries(geos), mat);
@@ -1248,7 +1311,7 @@ export interface CharacterJson {
       palette?: { sleeve?: string; sleeveLength?: number; sleeveFlare?: number; trouser?: string; trouserLength?: number; shoe?: string; shoeStyle?: ShoeKind; sole?: string };
     };
     hem?: { src?: string; skirt?: Partial<Skirt>; color?: string };
-    hair?: { sculpt?: Partial<Sculpt>; color?: string; accent?: string };
+    hair?: { sculpt?: Partial<Sculpt>; color?: string; accent?: string } & Partial<HairLook>;
     crown?: { src: string; hat?: Partial<Hat>; color?: string };
     headAcc?: { src: string; pin?: Partial<Pin>; earrings?: Partial<Earrings>; color?: string; accent?: string };
     faceAcc?: { src: string; glasses?: Partial<Glasses>; color?: string };
@@ -1263,7 +1326,7 @@ export function characterOptions(json: CharacterJson, opts: Partial<StickmanOpti
   const pal = wornPalette(json), pc = json.pieces;
   return {
     rig: json.rig, garment: pc.torso.garment, color: pc.torso.color ?? pal.garment, accent: pc.torso.accent, skin: pal.skin,
-    skirt: wornSkirt(pc.hem), skirtColor: pc.hem?.color, hair: pc.hair?.sculpt, hairColor: pc.hair?.color, hairAccent: pc.hair?.accent,
+    skirt: wornSkirt(pc.hem), skirtColor: pc.hem?.color, hair: pc.hair?.sculpt, hairColor: pc.hair?.color, hairAccent: pc.hair?.accent, hairLook: pc.hair,
     sleeveWidth: pal.sleeveWidth, trouserWidth: pal.trouserWidth, limbCurve: pal.limbCurve, faceShape: json.face, itemSpecs: json.items,
     glasses: pc.faceAcc?.src === 'sculpt' && pc.faceAcc.glasses, glassesColor: pc.faceAcc?.color,
     ...(pc.crown?.src === 'sculpt' && { hat: pc.crown.hat ?? {}, hatColor: pc.crown.color }),
