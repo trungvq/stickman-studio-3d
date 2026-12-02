@@ -294,6 +294,30 @@ pnpm build && node tools/elbows.mjs ../repo-video --scene '^t02-' [--lock on|off
 `--lock off` bỏ mọi `elbowLock` trong bộ nhớ; `both` chạy cả hai. Dòng đầu in thư mục rig đã nạp. `--dump` ghi mỗi
 người-tay một TSV theo khung.
 
+## Nướng tóc từ lưới mẫu
+
+Đổi một lưới tóc dựng bằng dải tóc phẳng (hair card) thành bộ lọn của `SCULPT_CARDS` cho một kiểu tóc
+([docs/12](docs/12-trang-phuc-3d.md#lọn-nướng-từ-lưới-mẫu)). Cần Blender trên PATH; có ImageMagick thì ảnh soi được ghép.
+
+```bash
+pnpm --filter @stickman3d/rig build && node tools/nuong-toc.mjs <mẫu.fbx|.blend|.glb|.obj> --set <tên> \
+  [--hair Hair] [--head Dummy] [--crop auto|<số>] [--klat 1.17] [--min 0.08] [--widen 1.4] [--rows 9] \
+  [--thick 0.35] [--taper 0.3] [--mirror] [--shell '<json chân tóc vỏ>'] [--out <thư mục>] [--write "<mô tả>"]
+```
+
+- **Mẫu**: lưới tóc (`--hair`) có UV chạy dọc từng dải, kèm lưới đầu ma-nơ-canh (`--head`); mặt nhìn `−y` của Blender
+  (phím 1 thấy mặt). Đầu nào của dải là chân thì cả bộ theo một chiều UV, chọn theo đa số "đầu cao hơn là chân".
+- **Ra** ở `tmp/nuong-toc/<tên>/`: `so.png` (trên: mẫu đặt vào hệ đầu rig, dưới: lọn đã nướng trên sọ rig, năm góc),
+  `<tên>.b64`, các OBJ. `--write` ghi bộ vào `packages/rig/src/core/sculptCards.ts`; còn lại tay: kiểu trong
+  `SCULPT_STYLES` với `cards: [tên, thick, taper]`, tên kiểu ở `SCULPT_STYLE_NAMES`, mẫu ở `SCULPT_PRESETS`, mục docs 12.
+- **Soi bằng bộ vẽ thật**: `stickman-render` một nhân vật mang kiểu mới ở năm góc, cắt cận đầu; soi cả tóc màu sáng, vì
+  tóc đen giấu nét viền rối giữa các lọn.
+- **Số**: dòng `chuyen:` in sai số căn (≲ 0,1 bán kính sọ là được) và góc cúi (chạm ±15° là căn hỏng). `--crop` là khúc
+  đầu tính từ đỉnh (đơn vị của mẫu), `auto` tìm cổ; `--klat` giãn độ từ đỉnh cho mắt đầu mẫu trùng mắt mặt chibi;
+  `--min` ngưỡng phần lộ giữ lọn; `--widen` nới bề ngang cho lọn đè nhau thành mảng; `--mirror` khi ngôi của mẫu ở bên
+  phải người (dữ liệu giữ ngôi ở `+x`); `--shell` chân tóc của vỏ nền lúc lọc lọn khuất, đặt như mẫu của kiểu.
+- **Bộ đã nướng**: `layered` từ `DummyHair.fbx` với `--crop 0.24`, còn lại mặc định.
+
 ## Đèn trong nhà
 
 Đèn lấy từ hai chỗ: giờ trong ngày `setPalette(name)` (màu nắng, đèn trần, bóng, trời) và bộ đèn

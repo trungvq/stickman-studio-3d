@@ -19,7 +19,7 @@ chúng ở repo của từng video, repo đó nhập bộ `@stickman3d/*` như d
 | `apps/studio3d/` | Studio 3D: xem cảnh three của một repo video, soạn kiểu cầm, soạn mốc hành động bằng thanh kéo góc, ghi `scenes/`, `held/`, `hands/`, `actions/`; `stickman studio` chạy nó bằng Vite. [README của nó](apps/studio3d/README.md). |
 | `common/` | Bộ chung đi theo package (lớp dưới của repo video): hành động, nhân vật mẫu, món cầm tay (`held/`), dáng tay (`hands/`). `prepack` gói nó vào `@stickman3d/cli` thành `template/`. |
 | `docs/` | Spec rig, nguồn sự thật cho hành vi của lõi và người que 3D. Đọc file liên quan **trước** khi sửa; bắt đầu ở [docs/README.md](docs/README.md), bẫy theo vùng ở [docs/00](docs/00-bat-bien.md). |
-| `tools/` | `shots.mjs` chụp app xem thử, `bench.mjs` đo ms/khung, `elbows.mjs` đo khuỷu và cổ tay theo khung trên một repo video — [README](README.md). |
+| `tools/` | `shots.mjs` chụp app xem thử, `bench.mjs` đo ms/khung, `elbows.mjs` đo khuỷu và cổ tay theo khung trên một repo video, `nuong-toc.mjs` nướng tóc từ lưới mẫu ra bộ lọn — [README](README.md). |
 | `README.md` | Cài, chụp, vòng `link:` với repo video, registry, phát hành. `QUICKSTART.md` là các bước dựng một repo video. |
 
 ## Biên giới với repo video
