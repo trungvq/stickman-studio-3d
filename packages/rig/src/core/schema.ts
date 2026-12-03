@@ -349,6 +349,8 @@ export const OpenSchema = z.object({
   gap: z.number().default(12),
   /** Áo trong cổ chéo: hai mép cổ áo trong giao nhau thấp hơn chỗ viền cổ chạm mặt vát bấy nhiêu px; `0` là áo trong cổ tròn */
   cross: z.number().default(0),
+  /** Áo trong sơ vin: cạp cao hơn hông bấy nhiêu px, nhân `rig.height`; dưới cạp khe lộ váy hay quần. Bỏ trống là áo trong tới gấu */
+  waist: z.number().optional(),
   /** Dây buộc trước ngực dày bấy nhiêu px; `0` là không có */
   tie: z.number().default(0),
   /** Dây buộc cao hơn hông bấy nhiêu px, nhân `rig.height` */

@@ -1280,7 +1280,9 @@ thấy áo trong. Vạt là chính khối thân, cứng, không bay không rủ;
   mép vạt, từ miệng cổ áo trong tới gấu, lấn dưới dải cổ một px. Miệng cổ áo trong là cổ tròn hạ `OPEN_CREW` `4` px ở
   giữa ngực; `cross > 0` thì là chữ V của cổ chéo 右前 giao ở `cross` px dưới chỗ viền cổ chạm mặt vát, kèm cổ lót
   `under` px màu `underColor` dọc hai mép cổ chéo — chỉ phần lộ giữa hai mép vạt, phần còn lại dồn vào dưới dải cổ. Da
-  trong miệng cổ như cổ chéo.
+  trong miệng cổ như cổ chéo. `waist` thì áo trong sơ vin: tấm dừng ở cạp, từ cạp tới gấu là tấm cùng độ nổi màu váy
+  (người mặc váy) hay `palette.trouser`, nhận sáng như mặt đứng (mỗi cột lấy pháp tuyến ở cạp) nên chỗ gấu bo tròn không
+  thành dải tối: khe đọc liền với váy thật dưới gấu.
 - **Đai** (`wrap.obi`) chỉ còn cung giữa hai mép vạt ở độ cao đai, bịt hai đầu; dây buộc và khoá đai như cổ chéo, không có
   nút sau lưng. Đai nằm dưới vạt: `lift` nhỏ hơn độ nổi dải cổ (`1.5`) thì mép vạt đè lên đầu đai.
 - **Dây buộc trước ngực** (羽織紐, `tie > 0`): mỗi bên một ống tròn đường kính `tie` từ giữa dải cổ ở độ cao `tieY` võng
@@ -1291,6 +1293,7 @@ thấy áo trong. Vạt là chính khối thân, cứng, không bay không rủ;
 |---|---:|---|
 | `gap` | 12 | Khe giữa hai mép vạt chỗ buông thẳng rộng bấy nhiêu px |
 | `cross` | 0 | Áo trong cổ chéo giao thấp hơn chỗ viền cổ chạm mặt vát bấy nhiêu px; `0` là áo trong cổ tròn |
+| `waist` | | Áo trong sơ vin: cạp cao hơn hông bấy nhiêu px, nhân `rig.height`; dưới cạp tấm trong khe đổi sang màu váy (người mặc váy) hay `palette.trouser`. Bỏ trống là áo trong tới gấu |
 | `tie` | 0 | Dây buộc trước ngực dày bấy nhiêu px; `0` là không có |
 | `tieY` | 80 | Dây buộc cao hơn hông bấy nhiêu px, nhân `rig.height` |
 | `tieColor` | `#f6efe4` | |
@@ -1301,6 +1304,7 @@ thấy áo trong. Vạt là chính khối thân, cứng, không bay không rủ;
 | 羽織 tới giữa đùi | `{ "style": "wrap", "hem": 36, "ease": 13, "neckFront": 44, "wrap": { "band": 7, "under": 3, "open": { "gap": 18, "cross": 24, "tie": 1.8, "tieY": 86 }, "obi": { "y": 56, "width": 30, "lift": 1.5 } } }` | Khoác ngoài kimono: `accent` màu kimono, cổ lót kem trong khe, đai lộ giữa khe |
 | Cardigan dài mở vạt | `{ "style": "wrap", "hem": 30, "ease": 12, "neckFront": 40, "wrap": { "band": 7, "bandColor": "<màu áo>", "open": { "gap": 26, "cross": 30 }, "obi": { "color": "…", "y": 78, "width": 6, "lift": 1 } } }` | [Cardigan mở vạt](#cardigan-mở-vạt): khe lộ đầm cổ chéo màu `accent`, dải thắt dưới ngực |
 | Cardigan ngắn mở vạt | `{ "style": "wrap", "hem": 8, "ease": 12, "neckFront": 30, "wrap": { "band": 6, "bandColor": "<màu áo>", "open": { "gap": 16 } } }` | Áo trong cổ tròn màu `accent`; `cross` thì cổ chéo |
+| Cardigan dài, áo trong sơ vin váy | `{ "style": "wrap", "hem": 30, "ease": 12, "wrap": { "band": 6, "bandColor": "<màu áo>", "open": { "gap": 18, "waist": 18 } } }` | Váy `cone` `rise: -30` giấu cạp dưới gấu áo khoác; trong khe áo trong tới cạp ở `waist`, dưới là màu váy |
 
 #### Cardigan mở vạt
 

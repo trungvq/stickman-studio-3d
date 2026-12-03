@@ -490,6 +490,14 @@ export function sculptTorso(spine: THREE.Object3D, { garment, rig, color, accent
     }
     const look = lookOf(s.color, s.inner);
     const sg = sheetGeometry(s.grid);
+    if (s.upright) {
+      // mỗi cột lấy pháp tuyến của hàng đầu: gấu bo tròn không thành dải tối như bóng đổ
+      const n = sg.getAttribute('normal');
+      const rows = s.grid[0].length;
+      for (let i = 0; i < s.grid.length; i++)
+        for (let j = 1; j < rows; j++) n.setXYZ(i * rows + j, n.getX(i * rows), n.getY(i * rows), n.getZ(i * rows));
+      n.needsUpdate = true;
+    }
     if (look) {
       const along = s.color === 'trim' ? sheetFabric(s.grid) : undefined;
       setFabric(sg, s.grid.flat(), along ? (_, i) => along[i] : fab);

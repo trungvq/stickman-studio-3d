@@ -52,6 +52,8 @@ export interface WrapParts {
     neck?: true;
     /** Áo trong: người 3D vẽ vân vải `inner.fabric` */
     inner?: true;
+    /** Mỗi cột lấy pháp tuyến của hàng đầu: tấm uốn theo gấu bo tròn mà vẫn nhận sáng như mặt đứng */
+    upright?: true;
   }[];
   /** Khối kín: điểm, chỉ số tam giác quấn ra ngoài (hệ thân, `y` xuống) */
   solids: { pts: Vec3[]; tris: number[]; color: MarkFill }[];
@@ -418,19 +420,34 @@ export function wrapParts(b: WrapBody, w: Wrap): WrapParts {
     // áo trong lộ giữa khe, lấn dưới dải cổ và dưới da một px cho khỏi hở. Mỗi hàng một độ cao, trải hết bề ngang khe ở độ
     // cao ấy: người ngồi gập vạt theo hàng, không có tam giác nối hai hàng xa nhau. Hàng dày sát miệng cổ: mặt vát cong
     // gắt, tam giác dài thì dây cung chui xuống dưới mặt khối
-    const rows = curve(90, (v) => lerp(s.top() - 1, yEnd, v * v));
-    out.sheets.push({
-      grid: curve(Math.ceil(2 * neck + 2), (u) =>
-        rows.map((y) => {
-          const x = lerp(1, -1, u) * Math.min(neck + 1, E.x(y) + 1);
-          return b.raise(s.at(x, Math.max(y, rimY(x) - 1)), OPEN_FILL_LIFT);
-        }),
-      ),
-      rims: [],
-      color: "accent",
-      line: 0,
-      inner: true,
-    });
+    // tấm trong khe xuống sát gấu (như khe áo phanh vạt), không chừa dải màu áo dưới khe
+    const yFill = s.yH - 0.3;
+    // `waist`: áo trong sơ vin, dừng ở cạp; dưới cạp khe lộ váy hay quần (`trouser`)
+    const yW = op.waist === undefined ? yFill : Math.min(yFill, -op.waist * b.height);
+    const gapSheet = (rows: number[], color: MarkFill, upright = false) =>
+      out.sheets.push({
+        grid: curve(Math.ceil(2 * neck + 2), (u) =>
+          rows.map((y) => {
+            const x = lerp(1, -1, u) * Math.min(neck + 1, E.x(y) + 1);
+            return b.raise(s.at(x, Math.max(y, rimY(x) - 1)), OPEN_FILL_LIFT);
+          }),
+        ),
+        rims: [],
+        color,
+        line: 0,
+        ...(color === "accent" && { inner: true as const }),
+        ...(upright && { upright: true as const }),
+      });
+    gapSheet(
+      curve(90, (v) => lerp(s.top() - 1, yW + (yW < yFill ? 0.5 : 0), v * v)),
+      "accent",
+    );
+    if (yW < yFill)
+      gapSheet(
+        curve(Math.max(2, Math.ceil((yFill - yW) / 1.5)), (v) => lerp(yW, yFill, v)),
+        "trouser",
+        true,
+      );
 
     if (op.cross > 0 && w.under > 0) {
       // cổ lót áo trong theo cổ chéo 右前 giao ở `cross`, chỉ phần lộ giữa hai mép vạt

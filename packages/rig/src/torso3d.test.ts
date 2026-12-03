@@ -300,7 +300,7 @@ describe('hình in và thẻ tên', () => {
     });
 
   const wrapShown = (w: Record<string, unknown>) => JSON.stringify(torsoMesh({ style: 'wrap', wrap: w } as Parameters<typeof torsoMesh>[0], rig));
-  const open = { gap: 12, cross: 20, tie: 2, tieY: 80, tieColor: '#ffffff' };
+  const open = { gap: 12, cross: 20, waist: 10, tie: 2, tieY: 80, tieColor: '#ffffff' };
   for (const key of Object.keys(OpenSchema.shape))
     it(`đọc \`wrap.open.${key}\``, () => {
       const w = { band: 7, under: 3, open };

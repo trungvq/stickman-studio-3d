@@ -42,7 +42,7 @@ export interface TorsoMesh {
    * Tấm nổi khối (cổ bẻ, viền gân, mũ trùm, dải cổ chéo): lưới cột × hàng, hàng `rims` có nét viền. `neck`: da trong miệng
    * cổ (cổ chéo), dựng như `fills[].neck`
    */
-  sheets: { grid: Vec3[][]; rims: number[]; color: MarkFill; line: number; ink?: number; neck?: true; inner?: true }[];
+  sheets: { grid: Vec3[][]; rims: number[]; color: MarkFill; line: number; ink?: number; neck?: true; inner?: true; upright?: true }[];
   /**
    * Khối kín (đai, dây buộc, khoá, nút đai): tam giác quấn ra ngoài trong hệ thân `y` xuống. Có `ink` là đồ nhỏ (trang sức):
    * vỏ viền dày bấy nhiêu px, không nét hậu kỳ (`userData.noEdge`)
