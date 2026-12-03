@@ -668,7 +668,16 @@ export const SCULPT_PRESETS = {
   },
   layered: {
     label: "Nhiều lớp lọn, mái rẽ lệch",
-    sculpt: { style: "layered", front: 38, ear: 4, sideburn: 28, nape: -24, part: 30, fringe: 10, volume: 0.06 },
+    sculpt: {
+      style: "layered",
+      front: 38,
+      ear: 4,
+      sideburn: 28,
+      nape: -24,
+      part: 30,
+      fringe: 10,
+      volume: 0.06,
+    },
   },
   shortMessy: {
     label: "Xù ngắn",
@@ -1332,7 +1341,9 @@ export function cardRings(s: Sculpt): Vec3[][][] {
     return rows.map(([, w0], m): Vec3[] => {
       if (m === n - 1) return [C[m]];
       const v = m / (n - 1);
-      const tan = unitV(C[Math.min(m + 1, n - 1)].map((x, d) => x - C[Math.max(m - 1, 0)][d]) as Vec3);
+      const tan = unitV(
+        C[Math.min(m + 1, n - 1)].map((x, d) => x - C[Math.max(m - 1, 0)][d]) as Vec3,
+      );
       const w = side(w0);
       const half = Math.hypot(...w);
       let up = unitV(cross(tan, w));

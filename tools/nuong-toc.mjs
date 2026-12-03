@@ -30,14 +30,19 @@ const { values: o, positionals } = parseArgs({
     thick: { type: "string", default: "0.35" },
     taper: { type: "string", default: "0.3" },
     mirror: { type: "boolean", default: false },
-    shell: { type: "string", default: '{"front":38,"ear":4,"sideburn":28,"nape":-24,"volume":0.06}' },
+    shell: {
+      type: "string",
+      default: '{"front":38,"ear":4,"sideburn":28,"nape":-24,"volume":0.06}',
+    },
     out: { type: "string" },
     write: { type: "string" },
   },
 });
 const model = positionals[0] && resolve(positionals[0]);
 if (!model || !o.set || !/^[a-zA-Z][a-zA-Z0-9]*$/.test(o.set)) {
-  console.error("dùng: node tools/nuong-toc.mjs <mẫu.fbx|.blend|.glb|.obj> --set <tên camelCase> [cờ…] — xem đầu file");
+  console.error(
+    "dùng: node tools/nuong-toc.mjs <mẫu.fbx|.blend|.glb|.obj> --set <tên camelCase> [cờ…] — xem đầu file",
+  );
   process.exit(1);
 }
 const OUT = resolve(o.out ?? join(ROOT, "tmp/nuong-toc", o.set));
@@ -46,10 +51,24 @@ const at = (f) => join(OUT, f);
 const SK = core.SKULL3;
 
 function blender(script, args) {
-  const r = spawnSync("blender", ["-b", "--factory-startup", "-noaudio", "--python-exit-code", "1", "-P", join(HERE, script), "--", ...args], {
-    encoding: "utf8",
-    maxBuffer: 1 << 26,
-  });
+  const r = spawnSync(
+    "blender",
+    [
+      "-b",
+      "--factory-startup",
+      "-noaudio",
+      "--python-exit-code",
+      "1",
+      "-P",
+      join(HERE, script),
+      "--",
+      ...args,
+    ],
+    {
+      encoding: "utf8",
+      maxBuffer: 1 << 26,
+    },
+  );
   const said = `${r.stdout ?? ""}${r.stderr ?? ""}`;
   if (r.status !== 0) {
     console.error(said.split("\n").slice(-25).join("\n"));
@@ -61,13 +80,27 @@ function blender(script, args) {
 // 1. mặt sọ rig theo lưới hướng fibonacci
 const fib = (n) =>
   Array.from({ length: n }, (_, i) => {
-    const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), a = i * Math.PI * (3 - Math.sqrt(5));
+    const y = 1 - (2 * (i + 0.5)) / n,
+      r = Math.sqrt(1 - y * y),
+      a = i * Math.PI * (3 - Math.sqrt(5));
     return [Math.cos(a) * r, y, Math.sin(a) * r];
   });
-writeFileSync(at("skull.json"), JSON.stringify({ SKULL3: SK, pts: fib(6000).map((d) => core.humanSkull(d)) }));
+writeFileSync(
+  at("skull.json"),
+  JSON.stringify({ SKULL3: SK, pts: fib(6000).map((d) => core.humanSkull(d)) }),
+);
 
 // 2. chuyển mép dải sang sọ đơn vị
-blender("chuyen.py", [model, at("skull.json"), at("chuyen.json"), o.hair, o.head, o.crop, o.klat, o.mirror ? "1" : "0"]);
+blender("chuyen.py", [
+  model,
+  at("skull.json"),
+  at("chuyen.json"),
+  o.hair,
+  o.head,
+  o.crop,
+  o.klat,
+  o.mirror ? "1" : "0",
+]);
 const T = JSON.parse(readFileSync(at("chuyen.json"), "utf8"));
 
 // 3. mã một bộ: mỗi lọn lấy mẫu lại `rows` hàng theo chiều dài trục, nửa bề ngang nới `widen`
@@ -79,8 +112,10 @@ function encode(keep, widen = +o.widen) {
     const C = rows.map(([a, b]) => lerp(a, b, 0.5));
     const W = rows.map(([a, b]) => b.map((v, i) => ((v - a[i]) / 2) * widen));
     const s = [0];
-    for (let i = 1; i < C.length; i++) s.push(s[i - 1] + Math.hypot(...C[i].map((v, d) => v - C[i - 1][d])));
-    const L = s[s.length - 1], m = Math.min(+o.rows, C.length);
+    for (let i = 1; i < C.length; i++)
+      s.push(s[i - 1] + Math.hypot(...C[i].map((v, d) => v - C[i - 1][d])));
+    const L = s[s.length - 1],
+      m = Math.min(+o.rows, C.length);
     ints.push(m);
     for (let k = 0; k < m; k++) {
       const want = (L * k) / (m - 1);
@@ -100,13 +135,17 @@ function encode(keep, widen = +o.widen) {
 const shellSculpt = { style: "plain", part: 30, ...JSON.parse(o.shell) };
 const obj = { text: "", base: 1 };
 const put = (name, pts, faces) => {
-  obj.text += `o ${name}\n` + pts.map((p) => `v ${p.map((v, i) => (v * SK[i]).toFixed(5)).join(" ")}\n`).join("");
+  obj.text +=
+    `o ${name}\n` +
+    pts.map((p) => `v ${p.map((v, i) => (v * SK[i]).toFixed(5)).join(" ")}\n`).join("");
   obj.text += faces.map((f) => `f ${f.map((i) => i + obj.base).join(" ")}\n`).join("");
   obj.base += pts.length;
 };
 function lockObj(key, file) {
   // lọc lọn khuất trên dải gốc (chưa nới): lọn nới to che lọn khác nhiều hơn mẫu
-  core.SCULPT_CARDS[key] = key.endsWith("~all") ? encode(() => true, 1) : encode(keepIds.has.bind(keepIds));
+  core.SCULPT_CARDS[key] = key.endsWith("~all")
+    ? encode(() => true, 1)
+    : encode(keepIds.has.bind(keepIds));
   const plain = core.SCULPT_STYLES.plain;
   const saved = plain.cards;
   plain.cards = [key, +o.thick, +o.taper];
@@ -116,24 +155,46 @@ function lockObj(key, file) {
   obj.base = 1;
   const tris = { n: 0 };
   sets.forEach((rings, k) => {
-    const pts = [], faces = [], idx = [];
+    const pts = [],
+      faces = [],
+      idx = [];
     for (const ring of rings) idx.push(ring.map((p) => pts.push(core.humanHair(p)) - 1));
     const R = idx[0].length;
     faces.push(idx[0]);
     for (let m = 0; m + 1 < idx.length; m++)
       for (let i = 0; i < R; i++)
-        faces.push(idx[m + 1].length === 1 ? [idx[m][i], idx[m][(i + 1) % R], idx[m + 1][0]] : [idx[m][i], idx[m][(i + 1) % R], idx[m + 1][(i + 1) % R], idx[m + 1][i]]);
+        faces.push(
+          idx[m + 1].length === 1
+            ? [idx[m][i], idx[m][(i + 1) % R], idx[m + 1][0]]
+            : [idx[m][i], idx[m][(i + 1) % R], idx[m + 1][(i + 1) % R], idx[m + 1][i]],
+        );
     tris.n += faces.reduce((n, f) => n + f.length - 2, 0);
     put(`lock_${k}`, pts, faces);
   });
   const mesh = rig.sculptMesh(shellSculpt);
-  put("shell", mesh.shell.flat().map((p) => core.humanShell(p)), mesh.shell.map((_, i) => [3 * i, 3 * i + 1, 3 * i + 2]));
-  const NLON = 72, NLAT = 36, sk = [], skf = [];
+  put(
+    "shell",
+    mesh.shell.flat().map((p) => core.humanShell(p)),
+    mesh.shell.map((_, i) => [3 * i, 3 * i + 1, 3 * i + 2]),
+  );
+  const NLON = 72,
+    NLAT = 36,
+    sk = [],
+    skf = [];
   for (let j = 0; j <= NLAT; j++)
     for (let i = 0; i < NLON; i++) {
-      const la = Math.PI / 2 - (Math.PI * j) / NLAT, lo = (2 * Math.PI * i) / NLON;
-      sk.push(core.humanSkull([Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo)]));
-      if (j < NLAT) skf.push([j * NLON + i, j * NLON + ((i + 1) % NLON), (j + 1) * NLON + ((i + 1) % NLON), (j + 1) * NLON + i]);
+      const la = Math.PI / 2 - (Math.PI * j) / NLAT,
+        lo = (2 * Math.PI * i) / NLON;
+      sk.push(
+        core.humanSkull([Math.cos(la) * Math.sin(lo), Math.sin(la), Math.cos(la) * Math.cos(lo)]),
+      );
+      if (j < NLAT)
+        skf.push([
+          j * NLON + i,
+          j * NLON + ((i + 1) % NLON),
+          (j + 1) * NLON + ((i + 1) % NLON),
+          (j + 1) * NLON + i,
+        ]);
     }
   put("skull", sk, skf);
   writeFileSync(file, obj.text);
@@ -152,8 +213,14 @@ writeFileSync(at(`${o.set}.b64`), b64);
 
 // 6. ảnh soi: mẫu đặt trong hệ đầu rig / lọn đã nướng
 let ref = "";
-for (const [name, V, F, base] of [["ref_hair", T.ref.hair, T.ref.hairF, 1], ["ref_head", T.ref.head, T.ref.headF, 1 + T.ref.hair.length]])
-  ref += `o ${name}\n` + V.map((p) => `v ${p.join(" ")}\n`).join("") + F.map((f) => `f ${f.map((i) => i + base).join(" ")}\n`).join("");
+for (const [name, V, F, base] of [
+  ["ref_hair", T.ref.hair, T.ref.hairF, 1],
+  ["ref_head", T.ref.head, T.ref.headF, 1 + T.ref.hair.length],
+])
+  ref +=
+    `o ${name}\n` +
+    V.map((p) => `v ${p.join(" ")}\n`).join("") +
+    F.map((f) => `f ${f.map((i) => i + base).join(" ")}\n`).join("");
 writeFileSync(at("mau.obj"), ref);
 blender("xem.py", [at("xem"), at("mau.obj"), at("lon.obj")]);
 const views = ["truoc", "q-phai", "nghieng", "sau", "q-trai"];
@@ -170,9 +237,15 @@ if (o.write !== undefined) {
   let src = readFileSync(file, "utf8");
   const entry = new RegExp(`(  ${o.set}:\\n    ")[A-Za-z0-9+/=]*(")`);
   if (entry.test(src)) src = src.replace(entry, (_, a, b) => a + b64 + b);
-  else src = src.replace("} as const;", `  /** ${o.write || o.set} */\n  ${o.set}:\n    "${b64}",\n} as const;`);
+  else
+    src = src.replace(
+      "} as const;",
+      `  /** ${o.write || o.set} */\n  ${o.set}:\n    "${b64}",\n} as const;`,
+    );
   writeFileSync(file, src);
-  console.log(`ghi bộ \`${o.set}\` vào ${file}; kiểu dùng bộ: \`cards: ["${o.set}", ${o.thick}, ${o.taper}]\` trong SCULPT_STYLES`);
+  console.log(
+    `ghi bộ \`${o.set}\` vào ${file}; kiểu dùng bộ: \`cards: ["${o.set}", ${o.thick}, ${o.taper}]\` trong SCULPT_STYLES`,
+  );
 }
 
 console.log(

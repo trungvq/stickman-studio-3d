@@ -33,12 +33,15 @@ export function sculptCards(set: SculptCardSet): CardRow[][] {
   for (let i = 0; i < bin.length; i++) view.setUint8(i, bin.charCodeAt(i));
   const at = (k: number) => view.getInt16(k * 2, true);
   const out: CardRow[][] = [];
-  for (let k = 0; k < bin.length / 2; ) {
+  for (let k = 0; k < bin.length / 2;) {
     const n = at(k++);
     const rows: CardRow[] = [];
     for (let r = 0; r < n; r++, k += 6) {
       const v = [0, 1, 2, 3, 4, 5].map((d) => at(k + d) / CARD_QUANT);
-      rows.push([[v[0], v[1], v[2]], [v[3], v[4], v[5]]]);
+      rows.push([
+        [v[0], v[1], v[2]],
+        [v[3], v[4], v[5]],
+      ]);
     }
     out.push(rows);
   }
