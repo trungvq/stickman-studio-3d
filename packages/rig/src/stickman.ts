@@ -7,7 +7,7 @@ import { faceRig, type FaceRig, type FaceShape } from './face';
 import { apronTie, clothMaterial, fabricLook, paint, RIB_TRIM, sameColor, sculptHipHem, sculptSkirt, sculptTorso, skinLook, trimColor, type HemLeg, type SkirtOptions } from './garment';
 import { glassesMesh } from './glasses';
 import { INK, toThree, type Vec3 } from './khoi';
-import { hullMaterial, npr } from './npr';
+import { hullMaterial, npr, personMaterial } from './npr';
 import { sculptMesh, type HairFlow } from './sculpt';
 import { equipCharacter, limbWidths, wornPalette, type CharacterData, type Drape, type Earrings, type Equip, type PieceKey, type Garment, type Glasses, type Hat, type Necklace, type Pin, type Sculpt, type Shades, type Skirt } from './core/schema';
 import { hatFit, hatMesh, hatSpec, insideHat, pinMesh, pressHair } from './core/hat';
@@ -1160,10 +1160,16 @@ function hairCovers(head: THREE.Object3D, at: THREE.Vector3) {
   return hit;
 }
 
-/** Lưới của chính người: không nét gấp, `collide` đo người bằng nang nên bỏ lưới `userData.body`; đồ gắn sau không mang cờ này */
+/**
+ * Lưới của chính người: không nét gấp, `collide` đo người bằng nang nên bỏ lưới `userData.body`; đồ gắn sau không mang cờ này.
+ * Vật liệu sang bản `personMaterial`: đèn cục bộ thắp người theo `LampPeople`.
+ */
 function bodyMark(o: THREE.Object3D) {
   o.userData.noCrease = true;
-  if ((o as THREE.Mesh).isMesh) o.userData.body = true;
+  const m = o as THREE.Mesh;
+  if (!m.isMesh) return;
+  m.userData.body = true;
+  if (!Array.isArray(m.material)) m.material = personMaterial(m.material);
 }
 
 const toSpine = new THREE.Matrix4(), thighAt = new THREE.Vector3(), thighDir = new THREE.Vector3();

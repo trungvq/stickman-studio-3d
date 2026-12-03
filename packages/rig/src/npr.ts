@@ -46,6 +46,8 @@ export const G = {
   uLampColor: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Color(0, 0, 0)) },
   /** x cos mép ngoài, y cos mép trong, z tầm (three), w ô bản đồ bóng (−1 không bóng) */
   uLampCone: { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4(-2, -1, 1, -1)) },
+  /** Đèn cục bộ thắp người (vật liệu `PERSON`) ra sao: 0 không thắp, 1 ấm đều như da, 2 dải như đồ (`LampPeople`) */
+  uLampPeople: { value: Array.from({ length: MAX_LAMPS }, () => 0) },
   uSpotMap0: { value: null as THREE.Texture | null },
   uSpotMap1: { value: null as THREE.Texture | null },
   uSpotMatrix: { value: Array.from({ length: MAX_LAMP_SHADOWS }, () => new THREE.Matrix4()) },
@@ -94,13 +96,16 @@ uniform mat4 uSunMatrix;
 uniform float uLampCount;
 uniform vec3 uLampPos[${MAX_LAMPS}], uLampDir[${MAX_LAMPS}], uLampColor[${MAX_LAMPS}];
 uniform vec4 uLampCone[${MAX_LAMPS}];
+uniform float uLampPeople[${MAX_LAMPS}];
 uniform sampler2D uSpotMap0, uSpotMap1;
 uniform mat4 uSpotMatrix[${MAX_LAMP_SHADOWS}];
 uniform vec4 uSpotInfo[${MAX_LAMP_SHADOWS}];
 #define CEL (abs(uShade - 1.0) < 0.5)
 #define MANGA (uShade > 1.5)
-// Da flat (FLAT_KEY) nhận đèn cục bộ một mức đều, nhẹ hơn bậc thấp 0,4 của vải để da không ngả vàng
+// Mức ấm đều của đèn cục bộ trên da flat (FLAT_KEY), nhẹ hơn bậc thấp 0,4 của đồ để da không ngả vàng
 #define LAMP_FLAT 0.35
+// Mức ấm đều của đèn cục bộ trên vải, tóc của người thắp flat: cỡ trung bình hai bậc 0,4 / 0,85 của đồ, áo không tối đi
+#define LAMP_EVEN 0.6
 #define LAMP_KNEE 0.8
 ${POISSON}
 ${NOISE}
@@ -271,18 +276,35 @@ vec3 nprShade(vec3 base, vec3 N, vec3 wp, float stipple, float scale, float soft
     vec3 l = d / r;
     vec4 cn = uLampCone[i];
     float reach = smoothstep(cn.x, cn.y, dot(-l, uLampDir[i])) * (1.0 - smoothstep(cn.z * 0.7, cn.z, r));
+    // người (vải, tóc, da): thắp theo uLampPeople (LampPeople); flat như da, không bậc — dải của từng đèn chồng lên ba dải đèn
+    // trần thành sọc lệch nhau trên ống tay
     #ifdef FLAT_KEY
-    // da: ấm lên đều theo nón và tầm đèn, không theo hướng mặt, không bóng đổ, không bậc — mặt cong không bị vạch chéo
-    float k = reach;
-    if (k <= 0.0) continue;
-    lampAdd += base * uLampColor[i] * (LAMP_FLAT * k);
+    bool even = true;
     #else
+    bool even = false;
+    #endif
+    #ifdef PERSON
+    float pm = uLampPeople[i];
+    if (pm < 0.5) continue;
+    even = even || pm < 1.5;
+    #endif
+    if (even) {
+      // ấm lên đều theo nón và tầm đèn, không theo hướng mặt, không bóng đổ, không bậc — mặt cong không bị vạch chéo
+      float k = reach;
+      if (k <= 0.0) continue;
+      #ifdef FLAT_KEY
+      lampAdd += base * uLampColor[i] * (LAMP_FLAT * k);
+      #else
+      lampAdd += base * uLampColor[i] * (LAMP_EVEN * k);
+      #endif
+      bright = max(bright, smoothstep(0.14, 0.18, k) * step(0.05, max(uLampColor[i].r, max(uLampColor[i].g, uLampColor[i].b))));
+      continue;
+    }
     float k = max(dot(N, l), 0.0) * reach;
     if (k <= 0.0) continue;
     if (cn.w > 0.5) k *= spotShadowIn(uSpotMap1, uSpotMatrix[1], uSpotInfo[1], wp, N, R);
     else if (cn.w > -0.5) k *= spotShadowIn(uSpotMap0, uSpotMatrix[0], uSpotInfo[0], wp, N, R);
     lampAdd += base * uLampColor[i] * (0.4 * smoothstep(0.14, 0.18, k) + 0.45 * smoothstep(0.48, 0.52, k));
-    #endif
     bright = max(bright, smoothstep(0.14, 0.18, k) * step(0.05, max(uLampColor[i].r, max(uLampColor[i].g, uLampColor[i].b))));
   }
   // đồ gần trắng (áo trắng, khăn bàn) dưới đèn cục bộ: cả ba kênh chạm trần là cháy thành mảng phẳng, mất dải. Phần trên
@@ -707,6 +729,24 @@ export function surface(o: SurfaceOptions = {}): THREE.ShaderMaterial {
   return m;
 }
 
+const persons = new WeakMap<THREE.Material, THREE.ShaderMaterial>();
+/**
+ * Bản `PERSON` của một vật liệu `npr`/`surface` cho lưới của người: đèn cục bộ thắp theo `LampPeople`, không theo bậc của
+ * đồ đạc. Chung uniform với bản gốc; vật liệu khác (vỏ nét viền) trả nguyên.
+ */
+export function personMaterial(m: THREE.Material): THREE.Material {
+  const s = m as THREE.ShaderMaterial;
+  if (!s.isShaderMaterial || !s.uniforms?.uLampPeople || s.defines?.PERSON !== undefined) return m;
+  let p = persons.get(m);
+  if (!p) {
+    p = new THREE.ShaderMaterial({ vertexShader: s.vertexShader, fragmentShader: s.fragmentShader, defines: { ...s.defines, PERSON: '' }, side: s.side, premultipliedAlpha: s.premultipliedAlpha, uniforms: s.uniforms });
+    Object.assign(p, { transparent: s.transparent, depthWrite: s.depthWrite, polygonOffset: s.polygonOffset, polygonOffsetFactor: s.polygonOffsetFactor, polygonOffsetUnits: s.polygonOffsetUnits });
+    p.userData = { ...s.userData };
+    persons.set(m, p);
+  }
+  return p;
+}
+
 /** Bản riêng của một vật liệu `npr`/`surface` (đổi `uOpacity`, `uColor` cho một vật mà không đụng vật khác); uniform chung `G` vẫn dùng chung. */
 export function unshare(m: THREE.ShaderMaterial): THREE.ShaderMaterial {
   const own: Record<string, THREE.IUniform> = {};
@@ -857,7 +897,17 @@ export interface Lamp {
   range?: number;
   /** Có bản đồ bóng (đèn rọi, chỉ `MAX_LAMP_SHADOWS` đèn đầu được). Mặc định có. */
   shadow?: boolean;
+  /** Đèn thắp người ra sao (`LampPeople`). Mặc định `people` của bộ đèn. */
+  people?: LampPeople;
 }
+
+/**
+ * Đèn cục bộ thắp người (vật liệu `PERSON`: vải, tóc, da, đồ đội đeo) ra sao: `none` không thắp, người chỉ nhận đèn chính
+ * và bảng màu; `flat` ấm lên đều theo nón và tầm (da `LAMP_FLAT`, vải và tóc `LAMP_EVEN`), không theo hướng mặt, không bậc; `bands` hai bậc
+ * theo hướng mặt như đồ đạc (đèn rọi sân khấu quét người).
+ */
+export type LampPeople = 'none' | 'flat' | 'bands';
+const LAMP_PEOPLE: Record<LampPeople, number> = { none: 0, flat: 1, bands: 2 };
 
 /** Bộ đèn một phòng khai một lần; đổi theo `t` thì gọi lại `setLights` mỗi khung. */
 export interface LightRig {
@@ -869,6 +919,8 @@ export interface LightRig {
   bounds?: { min: Vec3; max: Vec3 };
   /** Bóng tiếp xúc ở hậu kỳ: `radius` px, `strength` 0 là tắt. Mặc định 35 và 1. */
   ao?: { radius?: number; strength?: number };
+  /** Đèn cục bộ thắp người ra sao khi đèn không tự khai `people`. Mặc định `flat`. */
+  people?: LampPeople;
 }
 
 /** Trạng thái đèn đã đổi sang three, cho pipeline dựng bản đồ bóng. */
@@ -953,6 +1005,7 @@ function applyLights() {
     G.uLampDir.value[i].copy(target).sub(pos).normalize();
     G.uLampColor.value[i].set(l.color ?? '#ffd59a').multiplyScalar(l.intensity ?? 1);
     G.uLampCone.value[i].set(point ? -2 : Math.cos(a * deg), point ? -1 : Math.cos(a * deg * (1 - pen)), far, shadow ? slot : -1);
+    G.uLampPeople.value[i] = LAMP_PEOPLE[l.people ?? rig.people ?? 'flat'];
     return { pos, target, angle: a * deg, far, slot: shadow ? slot++ : -1, on };
   });
   G.uLampCount.value = lamps.length;

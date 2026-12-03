@@ -12,6 +12,7 @@ import { heldFit, skinBulge, type FingerRoles } from './core/heldFit';
 import { fingerVec, HAND_POSES } from './core/hand';
 import type { Vec3 } from './khoi';
 import { poseHand, type Hand } from './human';
+import { personMaterial } from './npr';
 
 // Chỗ gắn đồ trên người que: cổ tay, đỉnh đầu, ngang mắt, ngực áo. Đồ cầm bám cổ tay sau `act` mà không cần
 // gọi thêm gì: nhóm bám tự đặt lại mỗi lần three cập nhật ma trận (lúc render, hay `root.updateMatrixWorld()`).
@@ -707,6 +708,11 @@ export function carry(fig: Figure, object: THREE.Object3D, o: { hand: Side; grip
  * `userData.touch` đầu (hay thân) của người đội: `collide` không báo đầu lún vào mũ.
  */
 export function wear(fig: Figure, slot: 'crown' | 'face' | 'chest', object: THREE.Object3D) {
+  // đồ đội, đeo là của người: đèn cục bộ thắp như áo (`personMaterial`)
+  object.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh && !Array.isArray(m.material)) m.material = personMaterial(m.material);
+  });
   const g = new THREE.Group();
   g.userData.touch = [slot === 'chest' ? 'self.torso' : 'self.head'];
   fig.sockets[slot].add(g.add(object));

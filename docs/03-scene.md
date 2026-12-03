@@ -1553,6 +1553,13 @@ stageOf(world, { size, aa?, software? }): Promise<{ stage, world }>             
 | `fonts` | `{ specs, text }` — phông decal `buildStage` nạp xong mới dựng đồ riêng và vẽ |
 | `background` | Màu ngoài vỏ phòng (camera trên đỉnh tường); mặc định `PAPER` |
 
+**Đèn cục bộ trên người.** Lưới người (vải, tóc, da) và đồ `wear` mang vật liệu `personMaterial` (bản `PERSON`): đèn
+cục bộ (`Lamp`) thắp người theo `Lamp.people`, không có thì theo `LightRig.people`, mặc định `flat` — ấm lên đều theo nón
+và tầm (da `LAMP_FLAT`, vải và tóc `LAMP_EVEN` cỡ trung bình hai bậc của đồ), không theo hướng mặt, không bậc. Bậc của đèn cục bộ trên ống tay, thân áo chồng lên ba dải
+đèn chính thành sọc lệch nhau, nên chỉ đồ đạc, tường nhận bậc: độ sáng `intensity` của đèn cục bộ chỉnh theo tường, đồ;
+người sáng tối theo đèn trần và bảng màu. `none` là người không nhận đèn cục bộ; `bands` hai bậc theo hướng mặt như đồ
+(đèn rọi sân khấu quét người). Đồ cầm tay vẫn là đồ.
+
 `Extra3D` là `{ group, update?(t), ready?, light?(t) }`: `group` vào bối cảnh, `update` chạy mỗi khung **sau** khi
 người đã đặt dáng, `ready` là promise `buildStage` chờ trước khung đầu (ảnh, phông riêng), `light` ra `LightAdd` của
 khung. `combineExtras(...xs)` gộp nhiều món làm một (đèn cục bộ nối nhau, đèn trần nhân nhau). `Cast3D` hỏi người ở

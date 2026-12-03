@@ -1,7 +1,7 @@
 export * from './core';
 export {
-  G, hullMaterial, MAX_LAMP_SHADOWS, MAX_LAMPS, npr, PALETTES, SKY_FRAG, SKY_VERT, skyDome, surface, unshare,
-  type CeilingLight, type Lamp, type LightRig, type NprOptions, type PaletteName, type SurfaceOptions, type WindowLight,
+  G, hullMaterial, MAX_LAMP_SHADOWS, MAX_LAMPS, npr, PALETTES, personMaterial, SKY_FRAG, SKY_VERT, skyDome, surface, unshare,
+  type CeilingLight, type Lamp, type LampPeople, type LightRig, type NprOptions, type PaletteName, type SurfaceOptions, type WindowLight,
 } from './npr';
 export { currentLights, setLights, setPalette, type LightState } from './lighting';
 export { AA, createPipeline, type AaMode, type Grade, type Pipeline, type PipelineOptions, type RenderOptions, type Shade } from './pipeline';

@@ -339,7 +339,14 @@ Không có `ceiling` là ngoài trời: mặt trời của bảng màu là đèn
 chỗ tia lọt qua ô kính và có bản đồ bóng riêng; tường chứa cửa và vật ngoài phòng không che.
 Đổi giờ và đèn bằng `setPalette`, `setLights` của package (không đặt tay vào `G`): sân khấu giữ cặp giờ/bộ đèn
 của nó, nên vẽ xen kẽ nhiều sân khấu vẫn đúng đèn. Tối đa `MAX_LAMPS` đèn cục bộ, `MAX_LAMP_SHADOWS` đèn rọi đầu có bóng; `angle` từ 80 trở lên
-là đèn điểm, không bóng. Chao đèn bọc bóng đèn phải `userData.noShadow`. Bóng tiếp xúc (SSAO)
+là đèn điểm, không bóng. Chao đèn bọc bóng đèn phải `userData.noShadow`.
+
+**Đèn cục bộ trên người.** Lưới của người (vải, tóc, da, đồ đội đeo) mang vật liệu `personMaterial` (bản `PERSON` của
+vật liệu `npr`/`surface`, đặt lúc dựng người và lúc `wear`): đèn cục bộ thắp người theo `people` của đèn, không có thì
+theo `people` của bộ đèn, mặc định `flat` — ấm lên đều theo nón và tầm (da `LAMP_FLAT`, vải và tóc `LAMP_EVEN` cỡ
+trung bình hai bậc của đồ), không theo hướng mặt, không bậc. Bậc của đèn cục bộ trên mặt cong của người chồng lên ba dải đèn chính thành sọc lệch nhau, nên chỉ đồ đạc, tường
+nhận bậc. `none` là người chỉ nhận đèn chính và bảng màu; `bands` là hai bậc theo hướng mặt như đồ đạc, cho đèn rọi
+sân khấu quét người. Đồ cầm tay là đồ, giữ bậc. Bóng tiếp xúc (SSAO)
 dò từ độ sâu ở lượt hậu kỳ, chỉnh bằng `ao` của bộ đèn; lưới người (`userData.body`) không nhận nó.
 
 ## Bộ dựng phòng
@@ -565,7 +572,7 @@ người tắt khi mờ quá nửa. `bounce` cho nảy, `ease(tên, u)` cho dố
 const on = keyed([{ t: 0.2, v: 0 }, { t: 0.5, v: 1 }], t);
 setLights({
   ceiling: { y: -700, intensity: 1 - 0.55 * on },          // phòng tối bớt khi đèn rọi bật
-  lamps: [{ at: [0, -690, -100], angle: 13, penumbra: 0.15, color: '#fff1c4', intensity: 1.2 * on, range: 1100,
+  lamps: [{ at: [0, -690, -100], angle: 13, penumbra: 0.15, color: '#fff1c4', intensity: 1.2 * on, range: 1100, people: 'bands',
     target: keyed([{ t: 1.5, v: [330, -250, 120] }, { t: 3, v: [-30, -220, 150], ease: 'inOut' }], t) }], // quét người này sang người kia
   bounds,
 });

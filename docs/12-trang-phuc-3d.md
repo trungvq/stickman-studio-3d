@@ -1907,7 +1907,7 @@ xuống váy không gờ, vạt áo không lòi qua mặt váy.
 - **Pháp tuyến theo mặt nón.** Váy buông (còn vành gấu) thì đỉnh của bao nằm cách mặt nón cụt cạp–gấu dưới `1,5` px
   mang pháp tuyến của mặt nón, từ `1,5` tới `5` px trộn dần sang pháp tuyến bao, xa hơn giữ pháp tuyến bao
   (`CONE_SNAP`). Bao bám cả gối, ống chân nhô sát mặt váy và dựng lại mỗi khung: pháp tuyến bao lệch theo cách chia tam
-  giác, đèn cục bộ cắt bậc trên đó thành răng cưa từ gấu đi lên, nháy khi người đung đưa. Gối nhô hẳn lúc bước, lòng
+  giác, đèn cục bộ thắp bậc (`people: "bands"`, [03](03-scene.md#cảnh-3d)) cắt bậc trên đó thành răng cưa từ gấu đi lên, nháy khi người đung đưa. Gối nhô hẳn lúc bước, lòng
   váy lúc ngồi vẫn có khối theo pháp tuyến bao.
 - Cắm được vào vật (`items`), đổi bằng `equip` như mọi `hem`.
 - **Tay buông nằm ngoài váy.** Người 3D đứng nghỉ choãi tay thêm tới khi cẳng tay và bàn tay cách hình bao
