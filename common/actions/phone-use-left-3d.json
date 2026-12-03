@@ -10,7 +10,12 @@
       "t": 0,
       "pose": {},
       "reach": {
-        "armLeft": { "at": [90, -92, 32], "point": "grip", "elbow": [-0.6, 1, 0.4] },
+        "armLeft": {
+          "to": "shoulder",
+          "offset": [92, 35, 3],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        },
         "armRight": {
           "to": "otherGrip",
           "offset": [-0.9, -5, 4.9],
@@ -28,7 +33,12 @@
       "t": 0.15,
       "pose": {},
       "reach": {
-        "armLeft": { "at": [90, -92, 32], "point": "grip", "elbow": [-0.6, 1, 0.4] },
+        "armLeft": {
+          "to": "shoulder",
+          "offset": [92, 35, 3],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        },
         "armRight": {
           "to": "otherGrip",
           "offset": [0.7, -2.9, 3.6],
@@ -46,7 +56,12 @@
       "t": 0.3,
       "pose": {},
       "reach": {
-        "armLeft": { "at": [90, -92, 32], "point": "grip", "elbow": [-0.6, 1, 0.4] },
+        "armLeft": {
+          "to": "shoulder",
+          "offset": [92, 35, 3],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        },
         "armRight": {
           "to": "otherGrip",
           "offset": [-0.9, -5, 4.9],
@@ -64,7 +79,12 @@
       "t": 0.42,
       "pose": {},
       "reach": {
-        "armLeft": { "at": [90, -92, 32], "point": "grip", "elbow": [-0.6, 1, 0.4] },
+        "armLeft": {
+          "to": "shoulder",
+          "offset": [92, 35, 3],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        },
         "armRight": {
           "to": "otherGrip",
           "offset": [0.7, -2.9, 3.6],
@@ -82,7 +102,12 @@
       "t": 0.55,
       "pose": {},
       "reach": {
-        "armLeft": { "at": [90, -92, 32], "point": "grip", "elbow": [-0.6, 1, 0.4] },
+        "armLeft": {
+          "to": "shoulder",
+          "offset": [92, 35, 3],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        },
         "armRight": {
           "to": "otherGrip",
           "offset": [-0.9, -5, 4.9],
@@ -100,7 +125,12 @@
       "t": 0.8,
       "pose": {},
       "reach": {
-        "armLeft": { "at": [90, -92, 32], "point": "grip", "elbow": [-0.6, 1, 0.4] },
+        "armLeft": {
+          "to": "shoulder",
+          "offset": [92, 35, 3],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        },
         "armRight": {
           "to": "otherGrip",
           "offset": [-0.9, -5, 4.9],
@@ -118,7 +148,12 @@
       "t": 0.92,
       "pose": {},
       "reach": {
-        "armLeft": { "at": [90, -92, 32], "point": "grip", "elbow": [-0.6, 1, 0.4] },
+        "armLeft": {
+          "to": "shoulder",
+          "offset": [92, 35, 3],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        },
         "armRight": {
           "to": "otherGrip",
           "offset": [0.7, -2.9, 3.6],
@@ -136,7 +171,12 @@
       "t": 1,
       "pose": {},
       "reach": {
-        "armLeft": { "at": [90, -92, 32], "point": "grip", "elbow": [-0.6, 1, 0.4] },
+        "armLeft": {
+          "to": "shoulder",
+          "offset": [92, 35, 3],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        },
         "armRight": {
           "to": "otherGrip",
           "offset": [-0.9, -5, 4.9],
@@ -152,7 +192,7 @@
     }
   ],
   "events": [],
-  "note": "Cầm điện thoại xem và gõ, trước ngực, tay trái cầm máy: tâm nắm tay cầm ở hệ thân [90, -92, 32], tay kia gõ màn bằng lòng đầu ngón trỏ (mốc `otherGrip`, `point: \"tip\"`, lòng tay úp) ba cú mỗi lượt 1,4 s, lặp. Ghi hai tay, `hand`. Nền `stand-3d` hay `sit-3d`; món ở `world.hands[].hold` của tay cầm, như `dien-thoai@palmBox` với `roll` đầu máy ra trước. Chồng `look-down-*` cho đầu cúi nhìn máy; cùng họ: `phone-use-3d`, `-left`, `-high`, `-high-left`. Sinh bằng `tools/actions/phone-use.mjs`.",
+  "note": "Cầm điện thoại xem và gõ, trước ngực, tay trái cầm máy: tâm nắm tay cầm cách mốc `shoulder` cùng bên [92, 35, 3] (khung thân: ngả lưng, cúi thì máy theo vai), tay kia gõ màn bằng lòng đầu ngón trỏ (mốc `otherGrip`, `point: \"tip\"`, lòng tay úp) ba cú mỗi lượt 1,4 s, lặp. Ghi hai tay, `hand`. Nền `stand-3d` hay `sit-3d`; món ở `world.hands[].hold` của tay cầm, như `dien-thoai@palmBox` với `roll` đầu máy ra trước. Chồng `look-down-*` cho đầu cúi nhìn máy; cùng họ: `phone-use-3d`, `-left`, `-high`, `-high-left`; một tay lướt là `phone-scroll-3d`. Sinh bằng `tools/actions/phone-use.mjs`.",
   "preview": {
     "stage": "stand",
     "hold": {

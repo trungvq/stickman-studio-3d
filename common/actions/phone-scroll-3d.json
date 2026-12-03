@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 22,
+  "name": "phone-scroll-3d",
+  "duration": 1.6,
+  "end": "wrap",
+  "mask": ["armRight", "hand"],
+  "authoredAt": "side",
+  "keys": [
+    {
+      "t": 0,
+      "pose": {},
+      "reach": {
+        "armRight": {
+          "to": "shoulder",
+          "offset": [90, 29, -16],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        }
+      },
+      "ease": "smooth",
+      "hand": { "armRight": { "pose": "span", "w": 1, "palm": { "toward": "mouth" } } }
+    },
+    {
+      "t": 0.62,
+      "pose": {},
+      "reach": {
+        "armRight": {
+          "to": "shoulder",
+          "offset": [90, 29, -16],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        }
+      },
+      "ease": "smooth",
+      "hand": { "armRight": { "pose": "span", "w": 1, "palm": { "toward": "mouth" } } }
+    },
+    {
+      "t": 0.75,
+      "pose": {},
+      "reach": {
+        "armRight": {
+          "to": "shoulder",
+          "offset": [90, 26, -16],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        }
+      },
+      "ease": "smooth",
+      "hand": { "armRight": { "pose": "span", "w": 1, "palm": { "toward": "mouth" } } }
+    },
+    {
+      "t": 1,
+      "pose": {},
+      "reach": {
+        "armRight": {
+          "to": "shoulder",
+          "offset": [90, 29, -16],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        }
+      },
+      "ease": "smooth",
+      "hand": { "armRight": { "pose": "span", "w": 1, "palm": { "toward": "mouth" } } }
+    }
+  ],
+  "events": [],
+  "note": "Một tay cầm điện thoại xem, lướt, tay phải cầm máy: tâm nắm cách mốc `shoulder` cùng bên [90, 29, -16] (khung thân: ngả lưng, cúi thì máy theo vai), lòng tay về mồm; mỗi lượt 1,6 s máy nhích lên 3 rồi về một nhịp lướt, lặp. Chỉ ghi `armRight`, `hand`; tay kia để nền. Nền `stand-3d` hay `sit-3d` (cả ngả lưng); món ở `world.hands[].hold` tay cầm, như `dien-thoai@palmBox` với `roll` đầu máy ra trước. Chồng `look-down-*` cho đầu cúi nhìn máy; bản tay trái là `phone-scroll-left-3d`, tay kia gõ màn là `phone-use-*`. Sinh bằng `tools/actions/phone-use.mjs`.",
+  "preview": {
+    "stage": "chair",
+    "hold": {
+      "right": {
+        "item": "dien-thoai",
+        "group": "palmBox",
+        "roll": { "axis": "top", "toward": "forward" }
+      }
+    }
+  }
+}

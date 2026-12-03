@@ -16,7 +16,12 @@
           "point": "tip",
           "elbow": [-0.3, 0.7, 1]
         },
-        "armRight": { "at": [100, -120, 16], "point": "grip", "elbow": [-0.6, 1, 0.4] }
+        "armRight": {
+          "to": "shoulder",
+          "offset": [102, 11, -13],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        }
       },
       "ease": "smooth",
       "hand": {
@@ -34,7 +39,12 @@
           "point": "tip",
           "elbow": [-0.3, 0.7, 1]
         },
-        "armRight": { "at": [100, -120, 16], "point": "grip", "elbow": [-0.6, 1, 0.4] }
+        "armRight": {
+          "to": "shoulder",
+          "offset": [102, 11, -13],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        }
       },
       "ease": "smooth",
       "hand": {
@@ -52,7 +62,12 @@
           "point": "tip",
           "elbow": [-0.3, 0.7, 1]
         },
-        "armRight": { "at": [100, -120, 16], "point": "grip", "elbow": [-0.6, 1, 0.4] }
+        "armRight": {
+          "to": "shoulder",
+          "offset": [102, 11, -13],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        }
       },
       "ease": "smooth",
       "hand": {
@@ -70,7 +85,12 @@
           "point": "tip",
           "elbow": [-0.3, 0.7, 1]
         },
-        "armRight": { "at": [100, -120, 16], "point": "grip", "elbow": [-0.6, 1, 0.4] }
+        "armRight": {
+          "to": "shoulder",
+          "offset": [102, 11, -13],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        }
       },
       "ease": "smooth",
       "hand": {
@@ -88,7 +108,12 @@
           "point": "tip",
           "elbow": [-0.3, 0.7, 1]
         },
-        "armRight": { "at": [100, -120, 16], "point": "grip", "elbow": [-0.6, 1, 0.4] }
+        "armRight": {
+          "to": "shoulder",
+          "offset": [102, 11, -13],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        }
       },
       "ease": "smooth",
       "hand": {
@@ -106,7 +131,12 @@
           "point": "tip",
           "elbow": [-0.3, 0.7, 1]
         },
-        "armRight": { "at": [100, -120, 16], "point": "grip", "elbow": [-0.6, 1, 0.4] }
+        "armRight": {
+          "to": "shoulder",
+          "offset": [102, 11, -13],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        }
       },
       "ease": "smooth",
       "hand": {
@@ -124,7 +154,12 @@
           "point": "tip",
           "elbow": [-0.3, 0.7, 1]
         },
-        "armRight": { "at": [100, -120, 16], "point": "grip", "elbow": [-0.6, 1, 0.4] }
+        "armRight": {
+          "to": "shoulder",
+          "offset": [102, 11, -13],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        }
       },
       "ease": "smooth",
       "hand": {
@@ -142,7 +177,12 @@
           "point": "tip",
           "elbow": [-0.3, 0.7, 1]
         },
-        "armRight": { "at": [100, -120, 16], "point": "grip", "elbow": [-0.6, 1, 0.4] }
+        "armRight": {
+          "to": "shoulder",
+          "offset": [102, 11, -13],
+          "point": "grip",
+          "elbow": [-0.6, 1, 0.4]
+        }
       },
       "ease": "smooth",
       "hand": {
@@ -152,7 +192,7 @@
     }
   ],
   "events": [],
-  "note": "Cầm điện thoại xem và gõ, giơ cao ngang ngực trên, tay phải cầm máy: tâm nắm tay cầm ở hệ thân [100, -120, 16], tay kia gõ màn bằng lòng đầu ngón trỏ (mốc `otherGrip`, `point: \"tip\"`, lòng tay úp) ba cú mỗi lượt 1,4 s, lặp. Ghi hai tay, `hand`. Nền `stand-3d` hay `sit-3d`; món ở `world.hands[].hold` của tay cầm, như `dien-thoai@palmBox` với `roll` đầu máy ra trước. Chồng `look-down-*` cho đầu cúi nhìn máy; cùng họ: `phone-use-3d`, `-left`, `-high`, `-high-left`. Sinh bằng `tools/actions/phone-use.mjs`.",
+  "note": "Cầm điện thoại xem và gõ, giơ cao ngang ngực trên, tay phải cầm máy: tâm nắm tay cầm cách mốc `shoulder` cùng bên [102, 11, -13] (khung thân: ngả lưng, cúi thì máy theo vai), tay kia gõ màn bằng lòng đầu ngón trỏ (mốc `otherGrip`, `point: \"tip\"`, lòng tay úp) ba cú mỗi lượt 1,4 s, lặp. Ghi hai tay, `hand`. Nền `stand-3d` hay `sit-3d`; món ở `world.hands[].hold` của tay cầm, như `dien-thoai@palmBox` với `roll` đầu máy ra trước. Chồng `look-down-*` cho đầu cúi nhìn máy; cùng họ: `phone-use-3d`, `-left`, `-high`, `-high-left`; một tay lướt là `phone-scroll-3d`. Sinh bằng `tools/actions/phone-use.mjs`.",
   "preview": {
     "stage": "stand",
     "hold": {
