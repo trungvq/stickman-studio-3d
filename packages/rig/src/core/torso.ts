@@ -592,11 +592,18 @@ export const INNER_COLLAR = {
   lift: [2.2, 1.4],
   tip: 1,
   knot: 2,
+  /** Ống viền mép lá cổ: mảnh, nhạt hơn cổ bẻ (`COLLAR_LINE`, `COLLAR_INK`) — cổ sơ mi nhỏ hay đứng ở cận mặt, nét đậm đọc thành đường may nổi */
+  line: 0.15,
+  ink: 0.25,
   /** Miệng cổ sơ mi hẹp hơn miệng cổ áo khoác ít nhất bấy nhiêu px: chân cổ sơ mi nằm trong chân cổ áo khoác */
   inset: 2.5,
   tie: { front: 6, closed: 0.8, point: [12.5, 13] },
   open: { front: 16, closed: 0, point: [13.5, -6] },
-  crew: { front: 6, closed: 0.8, point: [13, 7] },
+  /**
+   * Áo chui cổ tròn (`crewShirt`): cổ sơ mi lật ra ngoài phủ viền gân như sơ mi mặc riêng (`SHIRT_COLLAR`) — lá cổ rộng
+   * `band` sau gáy, hạ `side` hai bên, mũi cổ ở `point` dưới đáy chữ V `front`, nổi `lift` trên mặt khối cho qua viền gân
+   */
+  over: { front: 10, closed: 0, stand: 5, band: 7, side: 2.5, point: [11, 9], lift: [4, 2.6], tip: 4 },
 } as const;
 
 /** Cà vạt của áo trong: `inner.tie`, bỏ trống thì `suit` có, kiểu khác không */
@@ -606,7 +613,7 @@ export const innerTie = (g: Garment): Partial<Tie> | undefined =>
 /** Dáng cổ sơ mi `inner.collar` theo kiểu áo ngoài và có cà vạt hay không */
 export const innerCollarShape = (g: Garment) =>
   GARMENT_STYLES[g.style].crewShirt
-    ? INNER_COLLAR.crew
+    ? INNER_COLLAR.over
     : innerTie(g)
       ? INNER_COLLAR.tie
       : INNER_COLLAR.open;

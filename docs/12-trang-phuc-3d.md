@@ -1434,8 +1434,9 @@ nổi thấp thì vỏ ấy lòi qua thành chấm mực.
 `inner.collar: true` dựng cổ sơ mi màu áo trong (bỏ trống `inner.color` là `accent`) nằm trong miệng cổ chữ V: miệng cổ
 riêng ôm chân ống cổ, hẹp hơn miệng cổ áo khoác `INNER_COLLAR.inset` (`2.5`) px và không rộng quá `NECK_MIN`, nên chân cổ
 sơ mi nằm trong chân cổ áo khoác; chân cổ cao `7` px ở nửa sau, nhô chừng `2.5` px (1 cm) trên nếp gập cổ áo khoác, lá cổ nửa sau rủ `5` px dọc chân cổ, không trải xuống
-thân. Phía trước hai lá cổ nhọn luồn dưới ve. Dựng bằng chính bộ dựng [cổ bẻ](#thân-áo-dựng-khối) nhưng không ống viền mép
-(`line: 0`): trên sơ mi sáng, ống viền pha màu nét đọc thành đường viền may nổi; mép cổ chỉ còn nét mực hậu kỳ.
+thân. Phía trước hai lá cổ nhọn luồn dưới ve. Dựng bằng chính bộ dựng [cổ bẻ](#thân-áo-dựng-khối), cả ống viền mép mảnh,
+nhạt (`INNER_COLLAR.line` `0.15`, `.ink` `0.25`): lá cổ cùng màu, cùng vật liệu với sơ mi bên dưới nên nét mực hậu kỳ không
+vẽ chỗ lá cổ đè lên sơ mi; nét đậm như cổ bẻ thì ở cận mặt đọc thành đường may nổi.
 Áo trong khoét theo miệng cổ sơ mi: trong miệng cổ là da cổ. Người đầu `human` thì miệng cổ áo, cổ sơ mi nới ra quanh chân
 cổ (`humanNeckMin`), mà cổ rộng theo bề ngang đầu ([01](01-rig.md#chiều-cao-và-cỡ-đầu)). Miệng cổ nới theo bề ngang chạm
 mặt vát ở hàng cao, chỗ nửa sau thân đã thu mỏng hơn gáy; nên viền cổ nửa sau (cổ áo, cổ sơ mi, viền gân, da miệng cổ) không
@@ -1449,11 +1450,14 @@ cao hơn hàng nửa sau sâu tới `NAPE` (`Surface.nape`), hạ dần theo `co
 |---|---:|---:|---|---|
 | `tie` cài kín | 6 | `0.8` lần chân cổ sau | `(12.5, 13)` | Có cà vạt: nút cà vạt bắt đầu `2` px trên đáy chữ V, giữa hai mũi cổ, mũi cà vạt giữ ở `length` |
 | `open` mở cúc trên | 16 | `0` | `(13.5, −6)` | Không cà vạt: chữ V sâu lộ da, mũi cổ cao hơn đáy chữ V |
-| `crew` dưới áo len cổ tròn | 6 | `0.8` lần chân cổ sau | `(13, 7)` | `sweater`: cổ sơ mi nhô trên bo cổ |
+| `over` lật ngoài áo len cổ tròn | 10 | `0`: hai lá cổ chạm nhau ở một điểm | `(11, 9)` | `sweater`: lá cổ lật ra ngoài phủ bo cổ như sơ mi mặc riêng |
 
 Áo khoác cổ V (`suit`, `blazer`, `cardigan`, `jumper`) và áo len cổ tròn (`sweater`) dựng nó; kiểu khác bỏ qua. Ở
 `sweater`, miệng cổ sơ mi nằm trong miệng cổ tròn: mảng áo trong màu `inner.color` lấp giữa hai miệng cổ (phần sơ mi lộ
-trên bo cổ), cổ sơ mi đứng trên bo gân, hai mũi cổ rủ xuống trước ngực; có `inner.tie` thì cà vạt cắt theo bo cổ. Không
+trên bo cổ); cổ sơ mi dựng như [cổ bẻ](#thân-áo-dựng-khối) của sơ mi mặc riêng, chân cổ `5` px, lá cổ lật ra ngoài rủ `7` px
+quanh gáy, hạ `2.5` px hai bên (`INNER_COLLAR.over`), nổi `4` → `2.6` px trên mặt khối cho qua bo gân, nên phủ bo cổ sau
+gáy, hai bên (mép dưới bo cổ còn lộ một chỉ dưới lá cổ) và hai mũi cổ nằm trên thân áo len dưới bo cổ; ống viền mép theo `SHIRT_COLLAR` như sơ mi mặc riêng. Có
+`inner.tie` thì cà vạt cắt theo bo cổ. Không
 vẽ nẹp, cúc sơ mi; vạt sơ mi dưới gấu áo len không có. Đừng vẽ cổ sơ mi bằng [mảng áo](#mảng-áo-và-hoạ-tiết):
 mảng là hình in, không có chân cổ, và không khớp nút cà vạt khi người quay.
 

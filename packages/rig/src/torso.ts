@@ -3,7 +3,7 @@ import { armholeAt, torsoSection, VEST, type ArmRoom } from './core/act3';
 import { D } from './core/constants';
 import type { Garment } from './core/schema';
 import {
-  COLLAR_INK, COLLAR_LEAN, COLLAR_LINE, curve, TRIM, GARMENT_STYLES, frontSide, garmentOf, humanNeckMin, INNER_COLLAR, NAPE, innerCollarOn, innerCollarShape, innerNeckOf, lerp, lerpAt, lipOf, neckRing, openBreak, profile, RIB_FRONT, spline,
+  COLLAR_INK, COLLAR_LEAN, COLLAR_LINE, curve, TRIM, GARMENT_STYLES, frontSide, garmentOf, humanNeckMin, INNER_COLLAR, NAPE, innerCollarOn, innerCollarShape, innerNeckOf, lerp, lerpAt, lipOf, neckRing, openBreak, profile, RIB_FRONT, SHIRT_COLLAR, spline,
   type Collar, type MarkFill, type P2, type Rig, type SP, type Surface,
 } from './core/torso';
 import { WrapSchema, type Drape, type Necklace, type Shades } from './core/schema';
@@ -561,23 +561,34 @@ export function torsoMesh(raw: Partial<Garment> | undefined, rig: Rig, arm?: Arm
     const shape = innerCollarShape(g);
     const shirt = innerNeckOf(surf);
     const n0 = out.sheets.length;
-    collarSheets(
-      {
-        stand: C.stand,
-        band: 0,
-        side: 0,
-        flap: [[shape.point[0], shirt.top() + shape.front + shape.point[1]]],
-        lift: [...C.lift],
-        tip: C.tip,
-        closed: shape.closed,
-        fill: g.inner?.color ?? 'accent',
-        // không ống viền mép: trên sơ mi sáng ống viền pha màu nét đọc thành đường viền may nổi; mép cổ chỉ còn nét hậu kỳ
-        line: 0,
-      },
-      shirt,
-      0,
-      C.fall,
-    );
+    const fill = g.inner?.color ?? 'accent';
+    const flap: P2[] = [[shape.point[0], shirt.top() + shape.front + shape.point[1]]];
+    if (shape === C.over) {
+      // áo chui cổ tròn: lá cổ lật ra ngoài phủ viền gân, rủ quanh gáy như cổ sơ mi mặc riêng
+      const O = C.over;
+      collarSheets(
+        { stand: O.stand, band: O.band, side: O.side, flap, lift: [...O.lift], tip: O.tip, closed: O.closed, fill, line: SHIRT_COLLAR.line, ink: SHIRT_COLLAR.ink },
+        shirt,
+      );
+    } else
+      collarSheets(
+        {
+          stand: C.stand,
+          band: 0,
+          side: 0,
+          flap,
+          lift: [...C.lift],
+          tip: C.tip,
+          closed: shape.closed,
+          fill,
+          // ống viền mép: lá cổ cùng màu sơ mi bên dưới, nét hậu kỳ không vẽ chỗ giáp cùng vật liệu
+          line: C.line,
+          ink: C.ink,
+        },
+        shirt,
+        0,
+        C.fall,
+      );
     for (const sh of out.sheets.slice(n0)) sh.inner = true;
   }
   return out;
