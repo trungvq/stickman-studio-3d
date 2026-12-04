@@ -88,6 +88,61 @@ describe("phạm vi bundle", () => {
     assert.deepEqual(parseTokens(" t01, thu  t02"), ["t01", "thu", "t02"]);
   });
 
+  it("hành động: gốc luôn vào; thư mục con theo thư mục cảnh của phạm vi, hay theo tên cảnh trong phạm vi gọi", () => {
+    const root = fake();
+    const write = (p, j) => {
+      mkdirSync(join(root, p, ".."), { recursive: true });
+      writeFileSync(join(root, p), JSON.stringify(j));
+    };
+    for (const p of [
+      "actions/chung-3d.json",
+      "actions/t01/lip-t01-a.json",
+      "actions/t01/lip-t01-b.json",
+      "actions/t02/lip-t02-a.json",
+      "actions/t02/sau/sit-t02-a.json",
+      "actions/kenh/vay-3d.json",
+    ])
+      write(p, {});
+    write("scenes/t02-s1.json", { cast: [{ tracks: [{ clips: [{ action: "lip-t01-b" }] }] }] });
+    const s = bundleScope(root, ["t02"]);
+    const got = (pick) =>
+      [
+        "chung-3d.json",
+        "t01/lip-t01-a.json",
+        "t01/lip-t01-b.json",
+        "t02/lip-t02-a.json",
+        "t02/sau/sit-t02-a.json",
+        "kenh/vay-3d.json",
+      ].filter(pick);
+    assert.deepEqual(got(s.action), [
+      "chung-3d.json",
+      "t01/lip-t01-b.json",
+      "t02/lip-t02-a.json",
+      "t02/sau/sit-t02-a.json",
+    ]);
+    // webpack chỉ đi vào thư mục của phạm vi và tổ tiên của file được gọi tên
+    assert.ok(s.actionVisit("t02") && s.actionVisit("t02/sau") && s.actionVisit("t01"));
+    assert.equal(s.actionVisit("kenh"), false);
+    assert.equal(s.actionVisit("t01/lip-t01-a.json"), false);
+    assert.ok(s.actionVisit("t01/lip-t01-b.json"));
+    assert.match(s.summary(), /4\/6 hành động của repo/);
+    // id một cảnh của t01: thư mục t01 vào, t02 không
+    assert.deepEqual(got(bundleScope(root, ["t01-s1"]).action), [
+      "chung-3d.json",
+      "t01/lip-t01-a.json",
+      "t01/lip-t01-b.json",
+    ]);
+    assert.equal(got(bundleScope(root, ["*"]).action).length, 6);
+    assert.ok(bundleScope(root, ["*"]).actionVisit("kenh"));
+    // cảnh đổi tên gọi thì khoá đổi: cache webpack không dùng lại danh sách cũ
+    const before = s.key;
+    write("scenes/t02-s1.json", { cast: [{ tracks: [{ clips: [{ action: "vay-3d" }] }] }] });
+    const after2 = bundleScope(root, ["t02"]);
+    assert.notEqual(after2.key, before);
+    assert.ok(after2.action("kenh/vay-3d.json"));
+    assert.equal(after2.action("t01/lip-t01-b.json"), false);
+  });
+
   it("dòng lệnh remotion: id gõ vào, `still` không tiếng, Studio theo `stickman.scope`", () => {
     const root = fake();
     const prev = process.env.STICKMAN_SCOPE;

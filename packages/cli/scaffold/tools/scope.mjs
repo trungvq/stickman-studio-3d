@@ -1,9 +1,11 @@
-// Phạm vi bundle (docs/03 § Phạm vi bundle): cảnh, tập và tiếng nào của workspace vào một bundle Remotion. `src/data.ts`
-// nạp `scenes/`, `episodes/`, `assets/audio/` bằng `require.context`; plugin của `webpack.mjs` lọc ba context ấy theo
-// phạm vi, nên bundle và trang chỉ mang phần cần chứ không lớn theo cả repo. Không import gì của Remotion hay webpack.
+// Phạm vi bundle (docs/03 § Phạm vi bundle): cảnh, tập, hành động và tiếng nào của workspace vào một bundle Remotion.
+// `src/data.ts` nạp `scenes/`, `episodes/`, `actions/`, `assets/audio/` bằng `require.context`; plugin của `webpack.mjs`
+// lọc bốn context ấy theo phạm vi, nên bundle và trang chỉ mang phần cần chứ không lớn theo cả repo. Không import gì của
+// Remotion hay webpack.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { jsonTree } from "@stickman3d/render/tree";
 
 const ids = (dir) =>
   existsSync(dir)
@@ -52,7 +54,7 @@ export const defaultTokens = (root) =>
  * Đời của luật chọn file trong file này: vào `key`, nên cache webpack (giữ danh sách file của context theo id module)
  * không dùng lại kết quả của luật cũ. Đổi luật chọn thì tăng số này.
  */
-const RULES = 1;
+const RULES = 2;
 
 const THUMB = /^(.+)-thumb(?:-[a-z0-9-]+)?$/;
 /** Thư mục lồng tiếng `<thư mục>/<lang>/<file>` của `Episode.tsx`: mã ngôn ngữ hai chữ (`en`, `pt-BR`) */
@@ -92,12 +94,24 @@ const episodeScenes = (ep) => [
   ...Object.values(ep.thumbnail?.variants ?? {}).map((v) => v?.scene),
 ];
 
+/** Mọi chuỗi trong một JSON (giá trị, không phải khoá) — tên hành động cảnh trỏ tới nằm trong số ấy */
+function strings(v, out = new Set()) {
+  if (typeof v === "string") out.add(v);
+  else if (Array.isArray(v)) for (const x of v) strings(x, out);
+  else if (v && typeof v === "object") for (const x of Object.values(v)) strings(x, out);
+  return out;
+}
+
 /**
  * Phạm vi từ danh sách khoá. Một khoá là:
  * - `*`: cả workspace;
  * - id một cảnh: cảnh ấy cùng mọi cảnh cùng thư mục (lớp vẽ code hay gọi cảnh anh em, như ô cảnh trong cảnh);
  * - id một tập, hay id thumbnail của nó: tập ấy, cảnh nó gọi, cảnh cùng thư mục với nó và tiếng cue của nó;
  * - tên thư mục của `stickman.folders` (`t02`): mọi cảnh, tập trong thư mục, cùng cảnh và tiếng các tập ấy gọi.
+ *
+ * Hành động: file ở gốc `actions/` luôn vào; file trong thư mục con vào khi phạm vi là `*`, khi thư mục đầu của nó là một
+ * thư mục cảnh của phạm vi (`actions/t09/…` với phạm vi `t09`), hay khi một cảnh trong phạm vi có chuỗi trùng tên nó.
+ * Hành động mới trong thư mục thuộc phạm vi hiện ngay ở Studio; cảnh vừa trỏ sang hành động ở thư mục khác thì phải mở lại.
  *
  * `audio`: `"files"` chỉ file cue gọi tên (kể cả bản lồng tiếng `<thư mục>/<lang>/<file>`, `lang` hai chữ), `"dirs"` thêm cả thư mục
  * đầu của chúng và thư mục tiếng trùng tên thư mục phạm vi (Studio: file gen mới hiện ngay), `"none"` không tiếng nào
@@ -144,6 +158,31 @@ export function bundleScope(root, tokens, { audio = "files" } = {}) {
       : [],
   );
   const sceneIn = (id) => all || called.has(id) || sceneFolders.has(folderOf(id));
+  // Hành động trong thư mục con: thư mục cảnh của phạm vi, cộng tên mà cảnh trong phạm vi nhắc tới
+  const tree = jsonTree(join(root, "actions")).files;
+  const nested = [...tree].filter(([, rel]) => rel.includes("/"));
+  const named = new Set();
+  if (!all && nested.length) {
+    const said = new Set();
+    for (const id of [...sceneIds].filter(sceneIn))
+      strings(readJson(join(root, "scenes", `${id}.json`)), said);
+    for (const [name, rel] of nested)
+      if (said.has(name) && !sceneFolders.has(rel.split("/")[0])) named.add(rel);
+  }
+  /** `t09/lip-t09-a.json` (đường dưới `actions/`) có vào bundle không */
+  const actionIn = (rel) =>
+    !rel.includes("/") || all || sceneFolders.has(rel.split("/")[0]) || named.has(rel);
+  // Thư mục đáng duyệt khi webpack đi `actions/`: thư mục cảnh của phạm vi (cả cây), tổ tiên của file được nhắc tên
+  const namedDirs = new Set(
+    [...named].flatMap((rel) => {
+      const parts = rel.split("/").slice(0, -1);
+      return parts.map((_, i) => parts.slice(0, i + 1).join("/"));
+    }),
+  );
+  const actionVisit = (rel) =>
+    rel.endsWith(".json")
+      ? actionIn(rel)
+      : all || sceneFolders.has(rel.split("/")[0]) || namedDirs.has(rel);
   /** `t01/x.mp3`, hay bản lồng tiếng `t01/en/x.mp3` của nó */
   const audioIn = (path) => {
     if (audio === "none") return false;
@@ -187,6 +226,7 @@ export function bundleScope(root, tokens, { audio = "files" } = {}) {
         audio,
         [...files].sort(),
         [...dirs].sort(),
+        [...named].sort(),
       ]),
     )
     .digest("hex")
@@ -202,10 +242,14 @@ export function bundleScope(root, tokens, { audio = "files" } = {}) {
     audio: audioIn,
     /** Mục `rel` (đường dưới `assets/audio/`) có đáng duyệt không — `exclude` của context tiếng */
     audioVisit,
-    /** Một dòng cho log: khoá và số cảnh, tập, file cue lúc bundle */
+    action: actionIn,
+    /** Mục `rel` (đường dưới `actions/`) có đáng duyệt không — `exclude` của context hành động */
+    actionVisit,
+    /** Một dòng cho log: khoá và số cảnh, tập, hành động, file cue lúc bundle */
     summary: () =>
       `phạm vi ${all ? "*" : tokens.join(",") || "(rỗng)"}: ${count(sceneIds, sceneIn)}/${sceneIds.size} cảnh, ` +
-      `${count(episodeIds, episodeIn)}/${episodeIds.size} tập, tiếng ${
+      `${count(episodeIds, episodeIn)}/${episodeIds.size} tập, ` +
+      `${count(new Set(tree.values()), actionIn)}/${tree.size} hành động của repo, tiếng ${
         audio === "none"
           ? "không"
           : `${files.size} file cue${dirs.size ? ` + thư mục ${[...dirs].join(",")}` : ""}`

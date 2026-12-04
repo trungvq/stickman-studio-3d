@@ -1472,8 +1472,8 @@ alias. Version Remotion lấy từ hằng `REMOTION` trong
 
 ### Phạm vi bundle
 
-`src/data.ts` nạp `scenes/`, `episodes/` và `assets/audio/` bằng `require.context`, nhưng
-plugin của `tools/webpack.mjs` thu hẹp ba context ấy theo **phạm vi** của lượt bundle
+`src/data.ts` nạp `scenes/`, `episodes/`, `actions/` và `assets/audio/` bằng `require.context`, nhưng
+plugin của `tools/webpack.mjs` thu hẹp bốn context ấy theo **phạm vi** của lượt bundle
 (`tools/scope.mjs`): cỡ bundle, thời gian dựng `Root` và số composition đi theo phạm vi, không
 theo số tập của repo. Phạm vi là danh sách khoá phẩy ngăn:
 
@@ -1500,18 +1500,23 @@ Studio — `stickman check` kêu khoá không khớp gì:
 "stickman": { "folders": "^(t\\d+|thu)", "scope": "t02" }
 ```
 
-Lệnh `remotion …` in một dòng `stickman: phạm vi …` với số cảnh, tập, file tiếng vào bundle.
+Lệnh `remotion …` in một dòng `stickman: phạm vi …` với số cảnh, tập, hành động của repo, file tiếng vào bundle.
 
 - **Cảnh phụ để cùng thư mục với cảnh chủ.** Lớp vẽ code tra `SCENES[...]` (ô cảnh, chia đôi
   khung) chỉ thấy cảnh trong bundle; cảnh cùng thư mục luôn đi theo. Tập gọi cảnh ngoài thư mục
   qua `shots[].scene` thì cảnh ấy cũng vào; thiếu là `sceneSeconds` nổ `không có scenes/<id>.json
   trong bundle`.
+- **Hành động** (`actions/` là cây — [05](05-repo-video.md#hai-lớp)): file ở gốc `actions/` luôn vào; file trong thư
+  mục con vào khi phạm vi là `*`, khi thư mục đầu của nó trùng một thư mục cảnh của phạm vi (`actions/t09/…` với
+  `STICKMAN_SCOPE=t09`, hay với id một cảnh, tập của `t09`), hay khi JSON một cảnh trong phạm vi có chuỗi trùng tên nó
+  (cảnh `t09` gọi `lip-t01-a` ở `actions/t01/` thì riêng file ấy vào). `STICKMAN_SCOPE=t09` không nạp phần còn lại của
+  `actions/t01/`. Hành động dùng chung nhiều tập để ở gốc hay thư mục không trùng thư mục cảnh nào mà cảnh gọi tên.
 - **Tiếng chỉ có file cue gọi tên** (kể cả bản lồng tiếng `<thư mục>/<lang>/<file>`); Studio
   thêm cả thư mục đầu của chúng và thư mục trùng tên thư mục phạm vi, nên tiếng gen mới hiện
   ngay. File không tập nào gọi không vào bundle. `public/` nối bằng symlink (`remotion render` /
   `still`, tool của repo), `remotion bundle --out-dir` mới chép.
-- Studio thấy ngay cảnh, tập mới trong thư mục của phạm vi; cảnh ngoài thư mục mà tập mới gọi,
-  hay đổi `stickman.scope`, thì mở lại Studio.
+- Studio thấy ngay cảnh, tập, hành động mới trong thư mục của phạm vi; cảnh ngoài thư mục mà tập mới gọi, cảnh vừa
+  gọi hành động ở thư mục ngoài phạm vi, hay đổi `stickman.scope`, thì mở lại Studio.
 - **Bundle dựng sẵn** (`remotion bundle --out-dir`, rồi `remotion render <bundle> <id>`): đặt
   `STICKMAN_SCOPE=<id>` lúc bundle.
 - Id gõ ở `remotion render` không phải cảnh, tập hay thumbnail (composition thử `THU_3D`) thì

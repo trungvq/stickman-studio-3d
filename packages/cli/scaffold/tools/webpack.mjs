@@ -66,7 +66,10 @@ class Skip extends RegExp {
   }
 }
 
-/** Plugin lọc `require.context` của `src/data.ts` trên `scenes/`, `episodes/`, `assets/audio/` theo `scope` (`scope.mjs`) */
+/**
+ * Plugin lọc `require.context` của `src/data.ts` trên `scenes/`, `episodes/`, `actions/`, `assets/audio/` theo `scope`
+ * (`scope.mjs`)
+ */
 const scopePlugin = (scope) => {
   const root = process.cwd();
   const real = (d) => (existsSync(d) ? realpathSync(d) : d);
@@ -77,6 +80,11 @@ const scopePlugin = (scope) => {
   const contexts = {
     [real(join(root, "scenes"))]: json(scope.scene),
     [real(join(root, "episodes"))]: json(scope.episode),
+    // cây: khoá `./t09/lip-t09-a.json`
+    [real(join(root, "actions"))]: {
+      pick: (k) => scope.action(k.slice(2)),
+      visit: scope.actionVisit,
+    },
     [real(join(root, "assets/audio"))]: {
       pick: (k) => scope.audio(k.slice(2)),
       visit: scope.audioVisit,
