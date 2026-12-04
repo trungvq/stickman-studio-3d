@@ -1,7 +1,9 @@
 // Bộ dáng thoại: thân, đầu đổi theo cụm từ khi nói, cú gật ở chữ nhấn. Chạy `node tools/actions/talk-pose.mjs`.
 //
 // Tên `talk-pose-<bộ>-<tính>-<n>[-soft|-big][-nod]-3d` và `talk-pose-<bộ>-<tính>-chin-<n>-3d`. Bộ theo dáng nền: `upright`
-// đứng thẳng, `lean` ngả tới, `reach` vói qua quầy, `bent` cúi nhìn mặt bàn; tính: `polite` lễ phép, `bossy` hống hách.
+// đứng thẳng, `lean` ngả tới, `reach` vói qua quầy, `bent` cúi nhìn mặt bàn; tính: `polite` lễ phép, `bossy` hống hách,
+// `stern` nói nghiêm (mắng, nói với khách): chỉ chồm / ngả và gật, không nghiêng thân, không nghiêng đầu — nghiêng qua lại
+// đọc thành lắc lư.
 // Mỗi dáng `n` có `-nod` (đầu gật thêm `nod`°), `-big` (độ lệch khỏi dáng nền ×`BIG`, có trần `CAP`, cho đầu nhỏ trên
 // hình) và `-soft` (×`SOFT`, cho cận mặt). `chin`: thân giữ dáng nền, chỉ đổi cằm, cho máy cao nhìn xuống người đang chồm.
 import { emit } from "./emit.mjs";
@@ -116,6 +118,63 @@ const SETS = {
       [-1, [0, -5], "hạ cằm 3° như ghé sát"],
       [1, [0, -16], "hất cằm hẳn 8° nhìn xuống người nghe"],
       [-1, [0, -10], "hơi hất cằm"],
+    ],
+  },
+  "upright-stern": {
+    nod: 7,
+    base: [
+      [0, 0],
+      [0, 0],
+    ],
+    stage: "stand",
+    what: "đứng thẳng (thân 0°, đầu 0°), nói nghiêm (mắng, nói với khách): không nghiêng thân, không nghiêng đầu, chỉ chồm / ngả và gật dứt; đầu bù cho mắt giữ trên người nghe",
+    poses: [
+      [[4, 0], [0, -3], "chồm 4° về người nghe, ngẩng bù 3°"],
+      [[-1.5, 0], [0, 2], "thẳng lưng, ngả 1,5°, cằm thu 2° nhìn thẳng"],
+      [[6, 0], [0, -4], "chồm dằn 6°, ngẩng bù 4°"],
+      [[1, 0], [0, 3], "gần thẳng, cằm hạ 3° như nhấn lời"],
+      [[-2.5, 0], [0, 1], "ngả lại 2,5°, cằm thu 1°"],
+      [[3, 0], [0, -1], "chồm 3°, ngẩng 1°"],
+    ],
+  },
+  "lean-stern": {
+    nod: 7,
+    base: [
+      [14, 0],
+      [0, -8],
+    ],
+    stage: "stand",
+    what: "ngả tới (thân ~14°, đầu ngửa bù −8°, giữa `lean-in-3d` và `lean-in-firm-3d`), nói nghiêm: không nghiêng thân, không nghiêng đầu, chỉ chồm / ngả và gật",
+    poses: [
+      [[17, 0], [0, -10], "chồm thêm 3°, ngẩng bù"],
+      [[11, 0], [0, -6], "ngả lại về 11°, cằm thu"],
+      [[18, 0], [0, -11], "chồm thêm 4° dằn lời, ngẩng bù"],
+      [[13, 0], [0, -5], "gần dáng nền, cằm hạ 3° như nhấn lời"],
+      [[11, 0], [0, -8], "ngả lại về 11°"],
+      [[16, 0], [0, -9], "chồm thêm 2°"],
+    ],
+  },
+  "bent-stern": {
+    nod: 5,
+    base: [
+      [26, 0],
+      [4, 12],
+    ],
+    stage: "counter",
+    what: "cúi nhìn mặt bàn (thân ~26°, đầu nghiêng 4° gật 12°, gần `bend-place-3d`), nói nghiêm: không đổi nghiêng thân, nghiêng đầu",
+    poses: [
+      [[28, 0], [4, 12], "cúi thêm 2°"],
+      [[23, 0], [4, 13], "nhổm lên 3°, gật bù giữ mắt trên bàn"],
+      [[29, 0], [4, 15], "cúi sát hơn, gật 15° như dò dòng chữ"],
+      [[25, 0], [4, 11], "gần dáng nền"],
+      [[23, 0], [4, 10], "nhổm lên 3°, ngẩng 2°"],
+      [[28, 0], [4, 14], "cúi thêm 2°, gật 14°"],
+    ],
+    chin: [
+      [0, [4, 5], "ngẩng lên nhìn người nghe: gật còn 5°"],
+      [0, [4, 8], "ngẩng nửa chừng"],
+      [0, [4, 3], "ngẩng hẳn: gật còn 3°"],
+      [0, [4, 6], "ngẩng, gật 6°"],
     ],
   },
 };
