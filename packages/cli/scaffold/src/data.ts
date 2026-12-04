@@ -1,8 +1,9 @@
 // JSON và PNG nạp qua bundler, không qua `staticFile` — thư mục thật của workspace
 // (`actions/`, `characters/`, `scenes/`, `pieces/`) chính là nguồn, không phải `public/`.
-// Thêm file vào các thư mục ấy là Remotion Studio thấy ngay, khỏi sửa file này. `scenes/`, `episodes/` và `assets/audio/`
-// chỉ vào bundle phần thuộc phạm vi bundle (`tools/scope.mjs`, docs/03-scene.md#phạm-vi-bundle): plugin của
-// `tools/webpack.mjs` thu hẹp ba context ấy, nên `SCENES`, `EPISODES`, `AUDIO` chỉ có phần ấy.
+// Thêm file vào các thư mục ấy là Remotion Studio thấy ngay, khỏi sửa file này. `scenes/`, `episodes/`, `actions/` và
+// `assets/audio/` chỉ vào bundle phần thuộc phạm vi bundle (`tools/scope.mjs`, docs/03-scene.md#phạm-vi-bundle): plugin
+// của `tools/webpack.mjs` thu hẹp bốn context ấy, nên `SCENES`, `EPISODES`, `ACTIONS`, `AUDIO` chỉ có phần ấy.
+// `actions/` là cây: thư mục con tuỳ ý, tên hành động là tên file không đuôi, duy nhất trên cả cây.
 // `actions/`, `characters/`, `held/` và `hands/` có bộ chung làm lớp dưới: `@stickman-common` là alias
 // `remotion.config.ts` trỏ vào `@stickman3d/cli`; file cùng tên thì bản của repo đè.
 import {
@@ -27,7 +28,7 @@ type Ctx = { keys: () => string[]; (id: string): unknown };
 declare const require: { context: (dir: string, deep: boolean, re: RegExp) => Ctx };
 
 // webpack chỉ hiểu `require.context` khi regex viết thẳng tại chỗ, không qua biến
-const actionsCtx = require.context("../actions", false, /\.json$/);
+const actionsCtx = require.context("../actions", true, /\.json$/);
 const charactersCtx = require.context("../characters", false, /\.json$/);
 const scenesCtx = require.context("../scenes", false, /\.json$/);
 const heldCtx = require.context("../held", false, /\.json$/);
@@ -78,13 +79,33 @@ function load<T>(
   return out;
 }
 
-/** Hành động lấy khoá không đuôi — clip trong scene gọi bằng tên trần */
-export const ACTIONS: Record<string, ActionData> = Object.fromEntries(
-  Object.entries(load<ActionData>([commonActionsCtx, actionsCtx], parseAction)).map(([f, a]) => [
-    f.replace(/\.json$/, ""),
-    a,
-  ]),
-);
+/**
+ * Hành động lấy khoá không đuôi — clip trong scene gọi bằng tên trần. Cây `actions/` của repo đè bộ chung theo tên; tên
+ * trùng giữa hai thư mục của cây là lỗi, không đè ngầm
+ */
+export const ACTIONS: Record<string, ActionData> = (() => {
+  const out: Record<string, ActionData> = Object.fromEntries(
+    Object.entries(load<ActionData>([commonActionsCtx], parseAction)).map(([f, a]) => [
+      f.replace(/\.json$/, ""),
+      a,
+    ]),
+  );
+  const at: Record<string, string> = {};
+  for (const key of actionsCtx.keys()) {
+    if (!key.startsWith("./")) continue;
+    const file = name(key);
+    const n = file.replace(/^.*\//, "").replace(/\.json$/, "");
+    if (at[n])
+      throw new Error(
+        `actions/: tên hành động \`${n}\` có ở actions/${at[n]} và actions/${file} — tên phải duy nhất trên cả cây`,
+      );
+    at[n] = file;
+    const r = parseAction(unwrap(actionsCtx(key)));
+    if (!r.success) throw new Error(`${file}: ${r.error?.message}`);
+    out[n] = r.data as ActionData;
+  }
+  return out;
+})();
 
 /** Nhân vật giữ cả đuôi — `cast[].character` trỏ bằng tên file */
 export const CHARACTERS: Record<string, CharacterData> = load<CharacterData>(

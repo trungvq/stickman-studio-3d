@@ -16,6 +16,7 @@ import {
 } from "@stickman3d/rig/core";
 import { parseEpisode } from "../src/episode.ts";
 import { cueStart, layoutShots } from "../src/shots.ts";
+import { treeLayers } from "@stickman3d/render/tree";
 import { fpsOf } from "./scope.mjs";
 import { commonDir } from "./webpack.mjs";
 
@@ -52,7 +53,14 @@ const load = (dirs, parse, keep) => {
 };
 
 const common = commonDir();
-const ACTIONS = load([join(common, "actions"), join(ROOT, "actions")], parseAction);
+/** Hành động: bộ chung rồi cây `actions/` của repo (thư mục con, tên duy nhất trên cả cây) đè theo tên */
+const ACTIONS = {};
+for (const dir of [join(common, "actions"), join(ROOT, "actions")])
+  for (const [name, { rel, path }] of treeLayers([dir])) {
+    const r = parseAction(JSON.parse(readFileSync(path, "utf8")));
+    if (!r.success) throw new Error(`${rel}: ${r.error.message}`);
+    ACTIONS[name] = r.data;
+  }
 const SCENES = load([join(ROOT, "scenes")], parseScene);
 const HELD = load([join(common, "held"), join(ROOT, "held")], parseHeldItem);
 const HANDS = load([join(common, "hands"), join(ROOT, "hands")], parseHandShape);

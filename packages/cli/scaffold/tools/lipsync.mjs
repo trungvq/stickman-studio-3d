@@ -5,7 +5,8 @@
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import { actionTarget } from "@stickman3d/render/tree";
 import { ACTION_VERSION, parseAction } from "@stickman3d/rig/core";
 
 /** Độ dài một mora ước cho phần chữ không đọc được âm (kanji), và nhịp chẻ tiếng Latin dài */
@@ -322,9 +323,14 @@ const parsed = parseAction({
 });
 if (!parsed.success) die(parsed.error.message);
 
+// Trong cây `actions/`: file cùng tên đã có ở đâu thì ghi đúng chỗ ấy, tên duy nhất trên cả cây
+const actionsDir = resolve("actions");
 const outDir = resolve(opt("out") ?? "actions");
-mkdirSync(outDir, { recursive: true });
-const file = join(outDir, `${name}.json`);
+const file =
+  outDir === actionsDir || outDir.startsWith(actionsDir + sep)
+    ? actionTarget(actionsDir, name, relative(actionsDir, outDir).split(sep).join("/") || undefined)
+    : join(outDir, `${name}.json`);
+mkdirSync(dirname(file), { recursive: true });
 writeFileSync(file, JSON.stringify(parsed.data, null, 2) + "\n");
 const d = parsed.data.duration;
 console.log(

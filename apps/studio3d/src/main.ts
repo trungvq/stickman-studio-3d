@@ -39,7 +39,6 @@ import {
   type RestHit,
 } from "./clips";
 import {
-  ACTION_NAME,
   ARM_CHS,
   armAt,
   armWritten,
@@ -53,6 +52,7 @@ import {
   setHead,
   setLimb,
   setTorso,
+  splitActionPath,
   torsoAt,
   type ArmCh,
   type Json as ActJson,
@@ -3023,7 +3023,8 @@ function showNote(note: string) {
 
 interface LibraryJson extends Scene3Json {
   root: string;
-  actions: (LibraryEntry & { raw: unknown })[];
+  /** `file`: đường dưới `actions/` của lớp thắng (cây của repo: `t09/…`) */
+  actions: (LibraryEntry & { raw: unknown; file?: string })[];
   actionsHash?: Record<string, string>;
   characters: LibraryEntry[];
   /** `stickman.library.hide` của repo đã kiểm (`libraryHide` của cli) */
@@ -3079,7 +3080,7 @@ async function fetchLibrary() {
     raws[e.name] = e.raw;
     const r = rig.parseAction(e.raw);
     if (r.success) actions[e.name] = r.data;
-    else warn.push(`actions/${e.name}.json: ${r.error.message.slice(0, 200)}`);
+    else warn.push(`actions/${e.file ?? `${e.name}.json`}: ${r.error.message.slice(0, 200)}`);
     layers[e.name] = e.layer;
   }
   const people = Object.keys(actions);
@@ -3739,7 +3740,7 @@ function actStep(back: boolean) {
   actSync();
 }
 
-async function postAction(name: string, body: object) {
+async function postAction(name: string, body: { dir?: string } & Record<string, unknown>) {
   const res = await fetch(`/api/action?name=${encodeURIComponent(name)}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -3777,18 +3778,26 @@ async function actSave() {
 
 async function actSaveAs() {
   if (!act || !lib) return;
-  const name = prompt(
-    "Tên hành động mới — ghi actions/<tên>.json của repo (chữ thường, số, gạch nối):",
+  const typed = prompt(
+    "Tên hành động mới — ghi actions/<tên>.json của repo, hay actions/<thư-mục>/<tên>.json khi gõ thư-mục/tên (chữ thường, số, gạch nối):",
     `${act.name.replace(/-3d$/, "")}-2-3d`,
   )?.trim();
-  if (!name) return;
-  if (!ACTION_NAME.test(name)) return say(`tên \`${name}\` sai: chữ thường, số, gạch nối`, true);
+  if (!typed) return;
+  const at = splitActionPath(typed);
+  if (!at)
+    return say(`tên \`${typed}\` sai: chữ thường, số, gạch nối; thư mục cách tên bằng /`, true);
+  const { name, dir } = at;
   if (lib.actions[name]) return say(`đã có hành động \`${name}\` — đặt tên khác`, true);
   const a = act;
   a.busy = true;
   actSync();
   try {
-    const j = await postAction(name, { action: { ...a.raw, name }, hash: null, create: true });
+    const j = await postAction(name, {
+      action: { ...a.raw, name },
+      hash: null,
+      create: true,
+      ...(dir ? { dir } : {}),
+    });
     // bản gốc giữ như trên đĩa; mở bản mới để soạn tiếp
     a.saved = JSON.stringify(a.raw);
     actLeave();

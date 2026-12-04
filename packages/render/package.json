@@ -11,7 +11,8 @@
     "skeleton.mjs",
     "three-page.mjs",
     "three.mjs",
-    "trails.mjs"
+    "trails.mjs",
+    "tree.mjs"
   ],
   "scripts": {
     "typecheck": "echo skip",
@@ -28,7 +29,8 @@
   },
   "exports": {
     ".": "./lib.mjs",
-    "./layers": "./layers.mjs"
+    "./layers": "./layers.mjs",
+    "./tree": "./tree.mjs"
   },
   "publishConfig": {
     "registry": "https://gitlab.com/api/v4/projects/87383859/packages/npm/"

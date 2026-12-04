@@ -17,7 +17,14 @@ import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 import * as rig from "@stickman3d/rig/core";
 import * as FX from "@stickman3d/fx";
-import { layersEntry, loadLayers, loadWorld, worldEntry } from "@stickman3d/render";
+import {
+  jsonTree,
+  layersEntry,
+  loadLayers,
+  loadWorld,
+  treeLayers,
+  worldEntry,
+} from "@stickman3d/render";
 import { entryName, rolesAt, seatedLine, shapeLine } from "./roles-check.mjs";
 import { bundleScope, parseTokens } from "./scaffold/tools/scope.mjs";
 import * as T from "./templates.mjs";
@@ -613,14 +620,32 @@ function audioSeconds(file) {
   return Number.isFinite(v) ? v : null;
 }
 
-/** Hành động của cả hai lớp, khoá theo tên không đuôi; bản của repo đè bản chung */
-function loadActions(layers) {
+/**
+ * Hành động của cả hai lớp, khoá theo tên không đuôi; bản của repo đè bản chung. `actions/` của repo là cây: thư mục con
+ * tuỳ ý, tên duy nhất trên cả cây — trùng thì `onDupe(dòng báo[])`, không đưa thì ném (`treeLayers`)
+ */
+function loadActions(layers, { onDupe } = {}) {
   const out = {};
   for (const dir of [...layers].reverse())
-    for (const f of listJson(dir)) {
-      const r = rig.parseAction(readJson(join(dir, f)));
-      if (r.success) out[f.replace(/\.json$/, "")] = r.data;
+    for (const [name, { path }] of treeLayers([dir], { onDupe })) {
+      const r = rig.parseAction(readJson(path));
+      if (r.success) out[name] = r.data;
     }
+  return out;
+}
+
+/** Hai lớp hành động của repo `root`: `actions/` (cây) rồi bộ chung (phẳng) */
+export const actionLayers = (root) => [join(resolve(root), "actions"), COMMON.actions];
+
+/**
+ * Chỗ của từng hành động qua hai lớp: tên → `{ path, rel, dir, layer }` (`layer` `repo` | `common`, `rel` đường dưới
+ * `actions/` của lớp ấy). Trùng tên trong cây của repo thì ném như `loadActions`
+ */
+export function actionIndex(dir = ".", { onDupe } = {}) {
+  const [repo] = actionLayers(dir);
+  const out = new Map();
+  for (const [name, hit] of treeLayers(actionLayers(dir), { onDupe }))
+    out.set(name, { ...hit, layer: hit.dir === repo ? "repo" : "common" });
   return out;
 }
 
@@ -1178,8 +1203,7 @@ export const characterData = (dir = ".") =>
   loadCharacters([join(resolve(dir), "characters"), COMMON.characters]);
 
 /** Hành động của `worldData` (hai lớp), không đọc nhân vật, món, dáng tay */
-export const actionData = (dir = ".") =>
-  loadActions([join(resolve(dir), "actions"), COMMON.actions]);
+export const actionData = (dir = ".") => loadActions(actionLayers(dir));
 
 /**
  * Dữ liệu `ctx` của `worldOf` chung mọi cảnh: nhân vật, hành động, món cầm tay, dáng tay qua hai lớp; `held`: món đè mọi
@@ -1189,7 +1213,7 @@ export const worldData = (dir = ".", { held } = {}) => {
   const root = resolve(dir);
   return {
     characters: characterData(root),
-    actions: loadActions([join(root, "actions"), COMMON.actions]),
+    actions: loadActions(actionLayers(root)),
     held: loadHeld([join(root, "held"), COMMON.held], held),
     hands: loadHands([join(root, "hands"), COMMON.hands]),
   };
@@ -1234,18 +1258,20 @@ export function libraryHide(dir = ".") {
  */
 export function libraryOf(dir = ".", data = worldData(dir)) {
   const root = resolve(dir);
+  const [repoActions, commonActions] = actionLayers(root);
   const ofRepo = {
-    actions: loadActions([join(root, "actions")]),
+    actions: loadActions([repoActions]),
     characters: loadCharacters([join(root, "characters")]),
   };
   const layer = (kind, name) => (Object.hasOwn(ofRepo[kind], name) ? "repo" : "common");
+  const where = { repo: treeLayers([repoActions]), common: treeLayers([commonActions]) };
   return {
     actions: Object.keys(data.actions)
       .sort()
       .map((name) => {
         const at = layer("actions", name);
-        const d = at === "repo" ? join(root, "actions") : COMMON.actions;
-        return { name, layer: at, raw: readJson(join(d, `${name}.json`)) };
+        const { path, rel } = where[at].get(name);
+        return { name, layer: at, file: rel, path, raw: readJson(path) };
       }),
     characters: Object.keys(data.characters)
       .sort()
@@ -2170,7 +2196,8 @@ export async function deepContext({ dir, names, actions, heldItems, bare, ...opt
   const has = (g) => opts.groups.includes(g);
   // `actions`: hành động chưa ghi đĩa (đã `parseAction`) đè lên hai lớp — `stickman gen` đo hành động vừa sinh; `heldItems`:
   // món cầm tay đã `parseHeldItem` đè mọi lớp của `held/`, file cùng tên không đọc (món thử của sân khấu `stickman gen`)
-  const actionsByName = { ...loadActions([join(root, "actions"), COMMON.actions]), ...actions };
+  // tên trùng trong cây `actions/`: `check` nhóm ref báo, ở đây lấy bản đầu cho khỏi vỡ luồng đo
+  const actionsByName = { ...loadActions(actionLayers(root), { onDupe: () => {} }), ...actions };
   const charactersByName = loadCharacters([join(root, "characters"), COMMON.characters]);
   const heldByName = loadHeld([join(root, "held"), COMMON.held], heldItems);
   const handsByName = loadHands([join(root, "hands"), COMMON.hands]);
@@ -2749,9 +2776,14 @@ export async function checkWorkspace({
   const inner = {};
   const piecesDir = join(root, "pieces");
   const piecesLayers = [piecesDir];
-  const actionsLayers = [join(root, "actions"), COMMON.actions];
+  const actionsLayers = actionLayers(root);
   const charactersLayers = [join(root, "characters"), COMMON.characters];
-  const actionsByName = loadActions(actionsLayers);
+  // Tên trùng giữa hai thư mục của cây `actions/` là lỗi, không đè ngầm: lấy bản đầu cho các luật khác vẫn chạy
+  const actionsByName = loadActions(actionsLayers, {
+    onDupe: (lines) => lines.forEach((l) => bad(l, { group: "ref" })),
+  });
+  // Tên có file (kể cả file hỏng — lỗi parse báo riêng) qua hai lớp
+  const actionFileOf = treeLayers(actionsLayers, { onDupe: () => {} });
   const charactersByName = loadCharacters(charactersLayers);
 
   const counts = {};
@@ -2759,6 +2791,11 @@ export async function checkWorkspace({
   const runtimes = new Map();
   const assets = [];
   const inLayers = (dirs, file) => dirs.some((d) => existsSync(join(d, file)));
+  /** File của một loại, đường dưới thư mục ấy; `actions/` là cây (`t09/lip-t09-a.json`) */
+  const kindFiles = (kind) =>
+    kind === "actions"
+      ? [...jsonTree(join(root, kind)).files.values()]
+      : listJson(join(root, kind));
   const kinds = {
     characters: rig.parseCharacter,
     actions: rig.parseAction,
@@ -2781,7 +2818,7 @@ export async function checkWorkspace({
       );
   }
   for (const [kind, parse] of Object.entries(kinds)) {
-    const files = listJson(join(root, kind));
+    const files = kindFiles(kind);
     counts[kind] = files.length;
     for (const f of files) {
       owner = kind === "scenes" ? f.replace(/\.json$/, "") : null;
@@ -2808,7 +2845,7 @@ export async function checkWorkspace({
       // Công tắc một chiều: đổi đồ mà trạng thái không đổi frame nào — không nổ, chỉ thiếu hình
       if (kind === "actions" && has("ref"))
         lap(inner, "ref", () => {
-          shownAction = usesNames.includes(f.replace(/\.json$/, ""));
+          shownAction = usesNames.includes(basename(f).replace(/\.json$/, ""));
           for (const problem of rig.equipSwitchProblems(r.data))
             refWarn(`actions/${f}: ${problem}`);
           // Khuỷu gập ngược khi giơ tay, mốc ghi kênh ngoài `mask`: schema không biết, hình chỉ sai — docs/00
@@ -2833,7 +2870,7 @@ export async function checkWorkspace({
                   bad(`scenes/${f}: cast ${c.id} ${problem}`);
               for (const t of c.tracks)
                 for (const clip of t.clips)
-                  if (clip.action && !inLayers(actionsLayers, `${clip.action}.json`))
+                  if (clip.action && !actionFileOf.has(clip.action))
                     bad(`scenes/${f}: clip dùng actions/${clip.action}.json không có`);
             }
           });
@@ -3480,7 +3517,7 @@ export async function checkWorkspace({
 
       // Chép y nguyên từ bộ chung (workspace dựng trước khi có hai lớp) thì thừa; khác nội dung là cố ý đè
       for (const [kind, files, local, common] of [
-        ["actions", listJson(join(root, "actions")), join(root, "actions"), COMMON.actions],
+        ["actions", kindFiles("actions"), join(root, "actions"), COMMON.actions],
         [
           "characters",
           listJson(join(root, "characters")),
@@ -3490,8 +3527,8 @@ export async function checkWorkspace({
       ]) {
         const same = files.filter(
           (f) =>
-            existsSync(join(common, f)) &&
-            hash(readFileSync(join(local, f))) === hash(readFileSync(join(common, f))),
+            existsSync(join(common, basename(f))) &&
+            hash(readFileSync(join(local, f))) === hash(readFileSync(join(common, basename(f)))),
         );
         if (same.length)
           refWarn(
@@ -3510,7 +3547,7 @@ export async function checkWorkspace({
         const untracked = gitUntracked(root);
         const owned = [
           ...[...Object.keys(kinds), "episodes"].flatMap((k) =>
-            listJson(join(root, k)).map((f) => join(k, f)),
+            (k === "episodes" ? listJson(join(root, k)) : kindFiles(k)).map((f) => join(k, f)),
           ),
           ...assets,
         ];

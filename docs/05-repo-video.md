@@ -364,11 +364,24 @@ Lớp dưới **không nằm trong repo video**: nó là
 
 `template/` trong package `@stickman3d/cli` (chạy từ cây nguồn thì là
 `common/` ở gốc repo rig), hằng `COMMON` trong `lib.mjs`. Đọc thì tìm lớp trên
-trước, không có mới xuống lớp dưới; file **trùng đường dẫn** thì lớp trên đè. Món của `held/` ở cả hai lớp là món nhóm cầm
+trước, không có mới xuống lớp dưới; file **trùng đường dẫn** (hành động: trùng tên) thì lớp trên đè. Món của `held/` ở cả hai lớp là món nhóm cầm
 (`schemaVersion: 4`, bản `3` không có `roles` nạp như bản `4` — [11](11-nhom-cam.md#2-schema-món-heldmónjson-held_version-4)).
 Vai trò của món (`roles`, [13](13-vai-tro-do.md)) nằm trong chính `held/<món>.json` nên đi hai lớp cùng món: bộ chung khai
 `pourer` cho `binh`, `vessel` cho `coc`, `ly` (`chen` suy được từ hình); repo đè món cùng tên là đè cả `roles`.
 Ghi thì luôn vào lớp trên.
+
+**`actions/` của repo là cây.** Thư mục con tuỳ ý, mọi tầng (`actions/t09/lip-t09-d-nao-01.json`), để dữ liệu sinh
+theo tập (khẩu hình, dáng `stickman gen`) nằm riêng khỏi hành động làm tay. Tên hành động vẫn là tên file không đuôi,
+phẳng, **duy nhất trên cả cây** — cảnh gọi `lip-t09-d-nao-01`, không gọi đường dẫn; thư mục không đổi tên. Hai thư mục
+có cùng tên là lỗi, không đè ngầm: `check` báo (nhóm `ref`, luôn chạy), Studio 3D, MCP, `stickman-render` và app
+Remotion ném lỗi lúc nạp. `*.json.bak` và mục bắt đầu bằng `.` bỏ qua. Bộ chung vẫn phẳng.
+
+- **Ghi file đã có**: về đúng chỗ của nó trong cây — Studio 3D **Lưu**, MCP `write` / `patch` / `delete`, `stickman gen`,
+  `tools/lipsync.mjs`.
+- **Ghi file mới**: ở gốc `actions/`, trừ khi chỉ thư mục — Studio 3D **Lưu thành…** gõ `thư-mục/tên`, MCP `write` với
+  `file: "t09/ten"`, `tools/lipsync.mjs --out actions/t09`. `stickman gen sit|pour|board` ghi vào thư mục mà
+  `stickman.folders` cắt từ id cảnh (`t09-s004-…` → `actions/t09/`), không khai `folders` thì gốc.
+- **App Remotion** chỉ nạp phần cây thuộc phạm vi bundle — [03](03-scene.md#phạm-vi-bundle).
 
 Nhờ vậy:
 
@@ -381,10 +394,11 @@ Nhờ vậy:
   ghi ngược xuống lớp dưới.
 
 
-Mọi đường đọc đều đi hai lớp — Studio 3D và `check` (`worldData`, `libraryOf` của `lib.mjs`), `stickman-render` và
-MCP (`layers` + `findIn`), và app Remotion (`remotion.config.ts` trỏ alias
+Mọi đường đọc đều đi hai lớp — Studio 3D và `check` (`worldData`, `libraryOf`, `actionIndex` của `lib.mjs`),
+`stickman-render` và MCP (`layers` + `findIn`), và app Remotion (`remotion.config.ts` trỏ alias
 `@stickman-common` vào `COMMON`, `data.ts` `require.context` cả hai, `tools/srt.mjs`
-đọc cùng hai thư mục). Thêm đường đọc mới thì cũng phải đi hai lớp. Món cầm tay đến `resolveScene` ở **tham số thứ
+đọc cùng hai thư mục). Hành động đi cây qua `treeLayers` / `findAction` / `actionTarget` của `@stickman3d/render/tree`
+(`data.ts`: `require.context` đệ quy). Thêm đường đọc mới thì cũng phải đi hai lớp, và với hành động thì đi cây. Món cầm tay đến `resolveScene` ở **tham số thứ
 năm** (`held`, bảng món theo tên không đuôi): `data.ts` xuất `HELD`, `Scene.tsx`, `Episode.tsx`, `Scene3D.tsx` truyền nó;
 file `src/` sửa tay mà gọi `resolveScene` thì cũng phải truyền `HELD`, thiếu là cảnh có `hold` ném lỗi "không có món".
 Dáng tay có tên (`hands/<tên>.json`, khoá là tên file không đuôi) đến `resolveScene` ở **tham số thứ sáu** (`hands`):
@@ -531,7 +545,8 @@ sau bản này mà không ghi số thì ghi `"schemaVersion"` hiện hành (`35`
 ## Sinh hành động theo cảnh
 
 Hành động mà số đúng phụ thuộc chỗ người và đồ trong cảnh — rót vào một cốc cao hơn, xa hơn, lệch hơn chỗ mẫu của bộ
-chung — không sửa tay 24 mốc: `stickman gen <kiểu>` tính từ cảnh rồi ghi `actions/` (lớp trên, [Hai lớp](#hai-lớp)). MCP: tool `gen` cùng tham số ([04](04-mcp.md#tool)). Kiểu hiện có: `pour` (rót),
+chung — không sửa tay 24 mốc: `stickman gen <kiểu>` tính từ cảnh rồi ghi `actions/` (lớp trên; thư mục theo
+`stickman.folders`, file cùng tên đã có thì đúng chỗ ấy — [Hai lớp](#hai-lớp)). MCP: tool `gen` cùng tham số ([04](04-mcp.md#tool)). Kiểu hiện có: `pour` (rót),
 `sit` ([Ngồi theo ghế của cảnh](#ngồi-theo-ghế-của-cảnh)), `walk` ([Đi theo các điểm sàn](#đi-theo-các-điểm-sàn) — ghi
 vào cảnh, không ghi `actions/`), `board` ([Vào, ra chỗ ngồi qua ô cửa](#vào-ra-chỗ-ngồi-qua-ô-cửa) — ghi cả cảnh lẫn
 `actions/`) — [01](01-rig.md#bộ-sinh-chung).
@@ -927,7 +942,7 @@ táp-lô) chỉ hiện ở `clash`, không vào phép tính. `--force` ghi kèm 
   người chưa có `path` thì giữ chỗ cũ bằng mốc giây `0`. `world.sit` bỏ, `world.floor` thành sàn trong của ô cửa — nền ngoài
   chỉ đỡ bàn chân trong phép tính và tự kiểm; trong quãng mốc `sit` rig vẽ bóng theo `world.floor`, nên lúc còn đứng ngoài
   bóng đổ ở cao sàn trong. Chạy lại trên cảnh đã sinh thì dáng ngồi đầu (ra) đo trên cảnh bỏ mọi thứ từ `--at`.
-- **Ghi** như `gen walk` (vá JSON thô, so hash, `.bak`), cộng `actions/<name>.json` (và `sit-…-3d` khi vào). Hành động khai
+- **Ghi** như `gen walk` (vá JSON thô, so hash, `.bak`), cộng `actions/[<thư mục>/]<name>.json` (và `sit-…-3d` khi vào; thư mục như [Hai lớp](#hai-lớp)). Hành động khai
   `preview.stage` `sit-down` / `stand-up`; ô cửa, ghế, sàn hay người đổi thì sinh lại, không sửa tay.
 - **Chưa có**: một ô cửa, một chỗ ngồi mỗi lệnh — ghế sau xa cửa, trèo qua ghế khác không thuộc kiểu này; tay vịn trong xe,
   mở, đóng cửa không thuộc lệnh.
@@ -960,8 +975,9 @@ mốc của hành động bằng thanh kéo góc từng khớp ở **Thư viện
   repo video, nên trang và cảnh của repo chung một bản mỗi gói.
 - **Ghi thẳng repo.** **Lưu** ghi `scenes/<cảnh>.json` (`POST /api/scene`), `held/<món>.json` (`POST /api/held`;
   `STUDIO3D_HELD_OUT=<thư mục>` đổi hướng ghi món sang thư mục ấy và đọc nó phủ lên `held/`) và `hands/<dáng>.json`
-  (`POST /api/hands`; dáng chung lưu lại thì thành bản của repo, đè dáng chung cùng tên), `actions/<hành động>.json`
-  (`POST /api/action`; hành động chung lưu lại thì thành bản của repo, đè bản chung cùng tên). Cảnh chỉ nhận
+  (`POST /api/hands`; dáng chung lưu lại thì thành bản của repo, đè dáng chung cùng tên), `actions/[<thư mục>/]<hành động>.json`
+  (`POST /api/action`; file đã có ghi về đúng chỗ của nó trong cây, file mới ở gốc hay thư mục gõ ở **Lưu thành…**;
+  hành động chung lưu lại thì thành bản của repo, đè bản chung cùng tên). Cảnh chỉ nhận
   `cast[*].world.hands`, `cast[*].tracks` và `items` của bản studio; bản gửi lên đổi phần khác thì bị từ chối, thiếu khoá nào thì khoá ấy
   trên đĩa giữ nguyên (xoá hết là gửi mảng rỗng).
 - **Kiểm hash.** Mỗi lần nạp, trang nhận hash của file trên đĩa; lưu gửi kèm hash ấy. File đã đổi từ lúc nạp (agent,

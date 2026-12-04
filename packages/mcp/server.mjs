@@ -139,10 +139,28 @@ const issues = (err) =>
   err.issues.map((i) => `${i.path.join(".") || "(gốc)"}: ${i.message}`).join("\n");
 
 const withJson = (name) => (name.endsWith(".json") ? name : `${name}.json`);
-const pathOf = (kind, file) => resolve(DIRS[kind], withJson(basename(file)));
+const actionName = (file) => basename(file).replace(/\.json$/, "");
+/** `t09/x` → `t09`: thư mục con chỉ định cho hành động mới; không có gạch chéo là gốc */
+const actionFolder = (file) => {
+  const d = dirname(file.replace(/\\/g, "/"));
+  return d === "." ? undefined : d;
+};
+/** `actions/` là cây (`t09/lip-t09-a.json`), tên duy nhất trên cả cây: tên → `{ path, rel, dir }` qua các lớp */
+const actionIndex = () => R.treeLayers(LAYERS.actions);
+/**
+ * Đường dẫn để ghi. Hành động: file đã có ở đâu trong cây `actions/` thì đúng chỗ ấy, không thì `actions/<thư mục của
+ * file>/<tên>.json` (`file` không có gạch chéo là gốc)
+ */
+const pathOf = (kind, file) =>
+  kind === "actions"
+    ? R.actionTarget(DIRS.actions, actionName(file), actionFolder(file))
+    : resolve(DIRS[kind], withJson(basename(file)));
 /** Đường dẫn để đọc: lớp đầu tiên có file, hoặc `null` */
 const findOf = (kind, file) =>
-  LAYERS[kind].map((d) => resolve(d, withJson(basename(file)))).find((p) => existsSync(p)) ?? null;
+  kind === "actions"
+    ? (actionIndex().get(actionName(file))?.path ?? null)
+    : (LAYERS[kind].map((d) => resolve(d, withJson(basename(file)))).find((p) => existsSync(p)) ??
+      null);
 
 /**
  * Loại của một object theo khoá riêng của nó. Đoán sai loại thì zod kể lỗi của loại khác
@@ -168,8 +186,8 @@ function findAnywhere(file) {
 }
 
 /** Nạp + parse một file JSON qua các lớp; ném lỗi có tên file */
-function load(kind, file) {
-  const p = findOf(kind, file);
+function load(kind, file, at = findOf(kind, file)) {
+  const p = at;
   if (!p) throw new Error(`không có ${kind}/${withJson(file)}`);
   const r = SCHEMAS[kind].parse(R.readJson(p));
   if (!r.success) throw new Error(`${kind}/${withJson(file)}:\n${issues(r.error)}`);
@@ -265,9 +283,9 @@ function sceneSnapLines(rt, character, cast) {
 /** Mọi hành động qua các lớp, bỏ qua file hỏng (báo riêng ở `list`) */
 function allActions() {
   const out = {};
-  for (const { file } of listFiles("actions"))
+  for (const { file, path } of listFiles("actions"))
     try {
-      out[file.replace(/\.json$/, "")] = load("actions", file);
+      out[file.replace(/\.json$/, "")] = load("actions", file, path);
     } catch {
       /* file hỏng thì `list` báo */
     }
@@ -298,8 +316,17 @@ const globs = (s) =>
   );
 const escRe = (s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
 
-/** `{ file, path, layer }` qua các lớp, workspace đè bộ chung theo tên */
+/** `{ file, path, layer }` qua các lớp, workspace đè bộ chung theo tên; hành động trong thư mục con thêm `folder` */
 function listFiles(kind) {
+  if (kind === "actions")
+    return [...actionIndex()]
+      .map(([name, { path, rel, dir }]) => ({
+        file: `${name}.json`,
+        path,
+        layer: layerName(kind, dir),
+        ...(rel.includes("/") ? { folder: rel.slice(0, rel.lastIndexOf("/")) } : {}),
+      }))
+      .sort((a, b) => a.file.localeCompare(b.file));
   const seen = new Map();
   for (const dir of LAYERS[kind])
     for (const f of filesIn(kind, dir))
@@ -469,9 +496,9 @@ const EXAMPLE_HOLD = [
 
 /** Quy ước người 3D cho `describe_rig`; số đọc từ hằng số rig. docs/01-rig.md#người-3d, docs/03-scene.md#người-3d */
 function world3Notes() {
-  const actions = listFiles("actions").flatMap(({ file }) => {
+  const actions = listFiles("actions").flatMap(({ file, path }) => {
     try {
-      const a = load("actions", file);
+      const a = load("actions", file, path);
       return a.authoredAt === "side"
         ? [{ file: file.replace(/\.json$/, ""), name: a.name, duration: a.duration, end: a.end }]
         : [];
@@ -689,8 +716,8 @@ server.registerTool(
     const files = listFiles(kind).filter(
       ({ file: f }) => !want || want.test(f.replace(/\.(json|png)$/, "")),
     );
-    const rows = files.map(({ file: f, path: p, layer }) => {
-      const at = LAYERS[kind].length > 1 ? { layer } : {};
+    const rows = files.map(({ file: f, path: p, layer, folder }) => {
+      const at = { ...(LAYERS[kind].length > 1 ? { layer } : {}), ...(folder ? { folder } : {}) };
       if (kind === "pieces") {
         const { w, h } = R.pngSize(readFileSync(p));
         return { file: f, ...at, width: w, height: h };
@@ -803,7 +830,7 @@ server.registerTool(
   "write",
   {
     description:
-      "Parse rồi ghi một file JSON vào workspace (ghi bản đã parse). Từ chối đè file có sẵn trừ khi overwrite: true.",
+      'Parse rồi ghi một file JSON vào workspace (ghi bản đã parse). Từ chối đè file có sẵn trừ khi overwrite: true. `actions/` là cây: hành động đã có ở thư mục con nào thì ghi đúng chỗ ấy; hành động mới ghi ở gốc, `file: "t09/ten"` ghi vào `actions/t09/`. Tên hành động (tên file không đuôi) duy nhất trên cả cây.',
     inputSchema: {
       kind: z.enum(KINDS),
       file: z.string(),
@@ -819,7 +846,7 @@ server.registerTool(
     const r = SCHEMAS[kind].parse(data);
     if (!r.success) return fail(issues(r.error));
     if (kind === "scenes") loadScene(r.data);
-    mkdirSync(DIRS[kind], { recursive: true });
+    mkdirSync(dirname(p), { recursive: true });
     const shadowed = findOf(kind, file);
     writeFileSync(p, pretty(r.data) + "\n");
     return text(
@@ -848,7 +875,7 @@ server.registerTool(
     if (!r.success) return fail(issues(r.error));
     if (kind === "scenes") loadScene(r.data);
     const p = pathOf(kind, file);
-    mkdirSync(DIRS[kind], { recursive: true });
+    mkdirSync(dirname(p), { recursive: true });
     writeFileSync(p, pretty(r.data) + "\n");
     return text({ wrote: p, ...(src !== p ? { from: src } : {}), data: r.data });
   }),
@@ -1948,7 +1975,7 @@ server.registerTool(
   "gen",
   {
     description:
-      "Sinh một hành động cho đúng một cảnh từ chỗ người và đồ trong cảnh ấy rồi ghi `actions/<name>.json`; mặc định không kiểm gì. `check: true` thì tự kiểm (cổ tay so với giới hạn, tầm với, khuỷu đi một chiều, điểm tiếp xúc trôi, các dòng `check` move/held/roles mới so với cảnh chưa có hành động) chỉ trên người được sinh, chỉ quãng vừa sinh, không đạt thì báo lỗi, không ghi; `clash: true` (kèm `check`) thêm nhóm clash — chỉ chạy khi chủ dự án đồng ý. Tham số như cờ của `stickman gen`. `sit`, `board`, `pour` thử nhiều lần thì đo một lần bằng `measure` (dựng cảnh three, ghi file thông số, trả mục vai trò và với pour các đích rót `candidates`), rồi sinh bằng `spec` — không dựng cảnh three, cùng file cùng tham số thì ra cùng hành động; không `spec` thì lần sinh tự đo và ghi file ấy (trả ở `spec`). Đồ tìm theo VAI TRÒ (docs/13-vai-tro-do.md): món cầm tay khai `roles` trong `held/` (describe_held, list({kind: held, role})), đồ của cảnh three khai `Item.roles` / `withRoles` (scene_probe trả `roles`). Mỗi kiểu khai các slot (vai trò cần, bắt buộc khi nào, tìm thế nào, cờ nào chỉ đích danh) — trả ở `slots` của kết quả và in ở `stickman gen <kiểu> --help`. Cờ của slot nhận tên vật (`ghe-banh`), `vật#mục` (`ban-an#tren`), số (đồ ảo dựng qua đúng RoleSchema) hay `none` (bỏ slot dùng-nếu-có; không tắt va chạm của vật); tên vật không mang vai trò thì lỗi kèm danh sách vật mang vai trò ấy. Kiểu `pour` (rót): bình là món tay phải đang cầm (không thì `item`, mặc định `binh`) mang `pourer`; đích `cup` là `<người>` cầm món mang `vessel`, `<người>:<món>`, món ở `items[]`, vật của cảnh three mang `vessel`, hay điểm `x,y,z`; điểm rót đứng yên trên tâm miệng khi nâng đuôi bình, ra ngoài miệng thì cảnh báo. Trả bảng tự kiểm, `lip` (đích hệ thân so với `chest`), `dir`, `pourer` (điểm rót, hướng rót, phần cầm đã giải) và `snippet` (clip và mốc `hands` để dán). Kiểu `sit` (ngồi): dáng ngồi nền lặp thở cho người đang ngồi (`world.sit` hay mốc `sit` của `path`) ở giây `at` — mặt ngồi dưới hông (`seat`), lưng ghế, tay vịn, để chân của cùng ghế và bàn trước mặt tự tìm theo vai trò; góc chân cho đế giày trên sàn hay để chân, đùi chỉ chúi tới khi mặt dưới đùi lún mép trước mặt ngồi `THIGH_SINK` (không tới thì chân `square` thõng, kiểu khác lỗi, `feet: floor` thì lỗi; hông không bao giờ dời); `legs` `bent` | `square` | `straight` | `staggered` (`tuck` chân co), `back` `upright` | `recline` | `forward` (tựa thì vừa chạm lưng ghế, không có lưng ghế thì −12° kèm cảnh báo), `hands` `thighs` | `table` | `armrest` | `fold` (`elbow`, `top`). Tự kiểm thêm luật mặt ngồi (điểm ngồi lệch mặt, mông lọt mép, ngồi nông, đùi lún mép trước), đế giày trên mặt đỡ hay chân thõng, lòng tay trên đùi / mặt bàn, cẳng tay trên tay vịn, lòng tay trên mu tay, gối dưới mặt bàn, lưng với lưng ghế (vật phép tính dùng hay chỉ bằng cờ: lấn là lỗi; vật chỉ tự tìm để kiểm: cảnh báo). Trả `legs`, `torso`, `roles` (đồ đã chọn cho từng slot), `snippet.clip` thay clip nền ở giây ấy. Kiểu `walk` (đi, không cần vai trò, docs/14-di-muot.md): người đi qua các điểm sàn `to` từ giây `at`; bộ sinh viết mốc `world.path` (`yaw` theo hướng đi, mốc giữa đường là đích mềm — rẽ khi đang đi, không dừng – xoay – đi; góc quá 100° hay `radius` thì bo cung), giây từng mốc theo `speed`, clip đi `cycle` khớp sải, clip `after` ở mốc dừng, cú quay tại chỗ và quay rồi đi, thay mọi mốc và clip của track từ `at`, tự kiểm số đo đi (cảnh báo, chưa chặn) và `check` move/clash/held so với cảnh trước khi vá, rồi vá JSON thô `scenes/<id>.json` (bản cũ ở `.bak`; `hash` khác bytes trên đĩa là lỗi). Trả `path`, `clips`, `checks`, `metrics`, `strips` (cửa sổ dải khung dày từng chỗ rẽ, dừng, quay — lệnh `stickman-render` in ở `lines`), `hash`, `wrote` — docs 05 § Sinh hành động theo cảnh. Kiểu `board` (vào, ra chỗ ngồi qua ô cửa — xe, docs 05 § Vào, ra chỗ ngồi qua ô cửa): `way` `in` người đứng ngoài cạnh ô cửa (vai trò `doorway`, slot `door`) nhìn dọc thân xe ở đúng chỗ, hướng bộ sinh tính (sai thì lỗi kèm `gen walk --to`); chân phía xe bước qua ngưỡng vào hốc chân cùng lúc thân cúi, hông hạ, dạt vào mặt ngồi (slot `seat`), lưng chéo về ghế; ngồi rồi mới rút chân phía cửa qua ngưỡng, quay về hướng ghế, trượt vào chỗ ngồi và nối dáng `gen sit` của chỗ ấy (ghi kèm `sit-<cảnh>-<người>-3d`, nhận cờ của `sit`); `out` ngược lại (chân phía cửa ra trước, chân phía xe ra sau cùng), hết thì nối `stand-3d`. Tay phía xe đặt lên đùi cùng bên (không nắm khung trên); tay phía cửa áp cạnh hông, tì đùi rồi tì mặt ngồi. Ghi `actions/board-<way>-<cảnh>-<người>-3d.json` (chân, thân, đầu, tay) và vá cảnh: mốc `world.path` (đứng, mốc `sit` lái hông mỗi 0,1 s), `world.floor` sàn trong, clip của track nền từ `at`. Tự kiểm bàn chân trên nền, sàn không trượt, đế giày trên đúng nền (ngoài, sàn trong, qua ngưỡng hở), đỉnh đầu dưới khung trên, góc chân trong tầm, cổ tay, rồi `check` move/clash/held so với cảnh cũ.",
+      "Sinh một hành động cho đúng một cảnh từ chỗ người và đồ trong cảnh ấy rồi ghi `actions/[<thư mục>/]<name>.json` (file cùng tên đã có trong cây `actions/` thì đúng chỗ ấy, không thì thư mục `stickman.folders` cắt từ id cảnh, không khai thì gốc); mặc định không kiểm gì. `check: true` thì tự kiểm (cổ tay so với giới hạn, tầm với, khuỷu đi một chiều, điểm tiếp xúc trôi, các dòng `check` move/held/roles mới so với cảnh chưa có hành động) chỉ trên người được sinh, chỉ quãng vừa sinh, không đạt thì báo lỗi, không ghi; `clash: true` (kèm `check`) thêm nhóm clash — chỉ chạy khi chủ dự án đồng ý. Tham số như cờ của `stickman gen`. `sit`, `board`, `pour` thử nhiều lần thì đo một lần bằng `measure` (dựng cảnh three, ghi file thông số, trả mục vai trò và với pour các đích rót `candidates`), rồi sinh bằng `spec` — không dựng cảnh three, cùng file cùng tham số thì ra cùng hành động; không `spec` thì lần sinh tự đo và ghi file ấy (trả ở `spec`). Đồ tìm theo VAI TRÒ (docs/13-vai-tro-do.md): món cầm tay khai `roles` trong `held/` (describe_held, list({kind: held, role})), đồ của cảnh three khai `Item.roles` / `withRoles` (scene_probe trả `roles`). Mỗi kiểu khai các slot (vai trò cần, bắt buộc khi nào, tìm thế nào, cờ nào chỉ đích danh) — trả ở `slots` của kết quả và in ở `stickman gen <kiểu> --help`. Cờ của slot nhận tên vật (`ghe-banh`), `vật#mục` (`ban-an#tren`), số (đồ ảo dựng qua đúng RoleSchema) hay `none` (bỏ slot dùng-nếu-có; không tắt va chạm của vật); tên vật không mang vai trò thì lỗi kèm danh sách vật mang vai trò ấy. Kiểu `pour` (rót): bình là món tay phải đang cầm (không thì `item`, mặc định `binh`) mang `pourer`; đích `cup` là `<người>` cầm món mang `vessel`, `<người>:<món>`, món ở `items[]`, vật của cảnh three mang `vessel`, hay điểm `x,y,z`; điểm rót đứng yên trên tâm miệng khi nâng đuôi bình, ra ngoài miệng thì cảnh báo. Trả bảng tự kiểm, `lip` (đích hệ thân so với `chest`), `dir`, `pourer` (điểm rót, hướng rót, phần cầm đã giải) và `snippet` (clip và mốc `hands` để dán). Kiểu `sit` (ngồi): dáng ngồi nền lặp thở cho người đang ngồi (`world.sit` hay mốc `sit` của `path`) ở giây `at` — mặt ngồi dưới hông (`seat`), lưng ghế, tay vịn, để chân của cùng ghế và bàn trước mặt tự tìm theo vai trò; góc chân cho đế giày trên sàn hay để chân, đùi chỉ chúi tới khi mặt dưới đùi lún mép trước mặt ngồi `THIGH_SINK` (không tới thì chân `square` thõng, kiểu khác lỗi, `feet: floor` thì lỗi; hông không bao giờ dời); `legs` `bent` | `square` | `straight` | `staggered` (`tuck` chân co), `back` `upright` | `recline` | `forward` (tựa thì vừa chạm lưng ghế, không có lưng ghế thì −12° kèm cảnh báo), `hands` `thighs` | `table` | `armrest` | `fold` (`elbow`, `top`). Tự kiểm thêm luật mặt ngồi (điểm ngồi lệch mặt, mông lọt mép, ngồi nông, đùi lún mép trước), đế giày trên mặt đỡ hay chân thõng, lòng tay trên đùi / mặt bàn, cẳng tay trên tay vịn, lòng tay trên mu tay, gối dưới mặt bàn, lưng với lưng ghế (vật phép tính dùng hay chỉ bằng cờ: lấn là lỗi; vật chỉ tự tìm để kiểm: cảnh báo). Trả `legs`, `torso`, `roles` (đồ đã chọn cho từng slot), `snippet.clip` thay clip nền ở giây ấy. Kiểu `walk` (đi, không cần vai trò, docs/14-di-muot.md): người đi qua các điểm sàn `to` từ giây `at`; bộ sinh viết mốc `world.path` (`yaw` theo hướng đi, mốc giữa đường là đích mềm — rẽ khi đang đi, không dừng – xoay – đi; góc quá 100° hay `radius` thì bo cung), giây từng mốc theo `speed`, clip đi `cycle` khớp sải, clip `after` ở mốc dừng, cú quay tại chỗ và quay rồi đi, thay mọi mốc và clip của track từ `at`, tự kiểm số đo đi (cảnh báo, chưa chặn) và `check` move/clash/held so với cảnh trước khi vá, rồi vá JSON thô `scenes/<id>.json` (bản cũ ở `.bak`; `hash` khác bytes trên đĩa là lỗi). Trả `path`, `clips`, `checks`, `metrics`, `strips` (cửa sổ dải khung dày từng chỗ rẽ, dừng, quay — lệnh `stickman-render` in ở `lines`), `hash`, `wrote` — docs 05 § Sinh hành động theo cảnh. Kiểu `board` (vào, ra chỗ ngồi qua ô cửa — xe, docs 05 § Vào, ra chỗ ngồi qua ô cửa): `way` `in` người đứng ngoài cạnh ô cửa (vai trò `doorway`, slot `door`) nhìn dọc thân xe ở đúng chỗ, hướng bộ sinh tính (sai thì lỗi kèm `gen walk --to`); chân phía xe bước qua ngưỡng vào hốc chân cùng lúc thân cúi, hông hạ, dạt vào mặt ngồi (slot `seat`), lưng chéo về ghế; ngồi rồi mới rút chân phía cửa qua ngưỡng, quay về hướng ghế, trượt vào chỗ ngồi và nối dáng `gen sit` của chỗ ấy (ghi kèm `sit-<cảnh>-<người>-3d`, nhận cờ của `sit`); `out` ngược lại (chân phía cửa ra trước, chân phía xe ra sau cùng), hết thì nối `stand-3d`. Tay phía xe đặt lên đùi cùng bên (không nắm khung trên); tay phía cửa áp cạnh hông, tì đùi rồi tì mặt ngồi. Ghi `actions/board-<way>-<cảnh>-<người>-3d.json` (chân, thân, đầu, tay) và vá cảnh: mốc `world.path` (đứng, mốc `sit` lái hông mỗi 0,1 s), `world.floor` sàn trong, clip của track nền từ `at`. Tự kiểm bàn chân trên nền, sàn không trượt, đế giày trên đúng nền (ngoài, sàn trong, qua ngưỡng hở), đỉnh đầu dưới khung trên, góc chân trong tầm, cổ tay, rồi `check` move/clash/held so với cảnh cũ.",
     inputSchema: {
       kind: z
         .enum(["pour", "sit", "walk", "board"])

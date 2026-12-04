@@ -135,7 +135,8 @@ import {
   pointsText,
 } from "./gen-walk.mjs";
 import { backPlane, entryName, inPoly, rectHolds, rectLocal, roleMoved } from "./roles-check.mjs";
-import { loadWorld, worldEntry } from "@stickman3d/render";
+import { actionTarget, loadWorld, worldEntry } from "@stickman3d/render";
+import { folderFn } from "./scaffold/tools/scope.mjs";
 import {
   readSpec,
   recordThree,
@@ -174,6 +175,13 @@ const DIR_TRIES = [0, -10, 10, -20, 20, -30, 30, -45, 45];
 
 const readJson = (p) => JSON.parse(readFileSync(p, "utf8"));
 const rel = (root, p) => (p.startsWith(root) ? p.slice(root.length + 1) : p);
+
+/**
+ * Chỗ ghi hành động `name` sinh cho cảnh `scene`: file cùng tên đã có ở đâu trong cây `actions/` thì đúng chỗ ấy, không
+ * thì thư mục `stickman.folders` cắt từ id cảnh (`t09-s004-…` → `actions/t09/`), không khai thì gốc — docs/05 § Hai lớp
+ */
+export const genActionPath = (root, scene, name) =>
+  actionTarget(join(root, "actions"), name, folderFn(root)(scene) ?? undefined);
 const pretty = async (data, file) =>
   prettier.format(JSON.stringify(data), {
     ...(await prettier.resolveConfig(file)),
@@ -695,7 +703,7 @@ async function emit(root, kind, o, out, action, failed, lines, hints = []) {
         `${rel(root, out)} đã có và không phải file \`stickman gen\` sinh — đổi --name hay --force để đè`,
       );
   }
-  mkdirSync(join(root, "actions"), { recursive: true });
+  mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, await pretty(action, out));
   lines.push(
     `${failed ? "cảnh báo: tự kiểm không đạt, --force nên vẫn ghi" : "đã ghi"} ${rel(root, out)}`,
@@ -1027,7 +1035,7 @@ export async function genPour(o) {
     ...pourAction({ ...K, dir: best.dir, lip: best.lip }, link, { name, note, preview }),
   }).data;
 
-  const out = join(root, "actions", `${name}.json`);
+  const out = genActionPath(root, o.scene, name);
   const lines = [
     `pour ${style}: cảnh ${o.scene}, ${o.cast} rót từ giây ${at} (sự kiện \`pour\` ${sec(at + POUR_T.full * POUR_DURATION)} s), đích rót: ${cupNote}`,
     `bình \`${base}\` (vai trò \`pourer\`): điểm rót [${pour.lip.map(r1).join(", ")}], hướng rót [${pour.spout.map(r2).join(", ")}], phần cầm \`${pour.part}\`, along ${hold.along ?? POUR_ALONG}, around ${r1(hold.around ?? pour.around)}`,
@@ -2918,7 +2926,7 @@ export async function genSit(o) {
   const stage = hands === "table" ? "desk" : onArmrest ? "armchair" : "chair";
   const action = build(arms, { note, preview: { stage } });
 
-  const out = join(root, "actions", `${name}.json`);
+  const out = genActionPath(root, o.scene, name);
   const found = Object.entries(used)
     .filter(([k]) => k !== "armrestLeft")
     .map(([k, e]) => {
@@ -5044,16 +5052,14 @@ export async function genBoard(o) {
       "lồng vào đồ: dời ghế (lùi, tiến) hay đổi điểm ngồi dọc ngưỡng; đồ ngoài vai trò (vô lăng, táp-lô) không có trong phép tính",
     );
   let wrote = null;
-  const out = join(root, "actions", `${name}.json`);
+  const out = genActionPath(root, o.scene, name);
+  const outRel = rel(root, out);
   if (failed && !o.force) {
     lines.push(
-      `lỗi: tự kiểm không đạt — không ghi ${relScene}, actions/${name}.json (ghi kèm cảnh báo bằng --force${hints.map((x) => `; ${x}`).join("")})`,
+      `lỗi: tự kiểm không đạt — không ghi ${relScene}, ${outRel} (ghi kèm cảnh báo bằng --force${hints.map((x) => `; ${x}`).join("")})`,
     );
   } else if (o.dryRun || !sd.bytes) {
-    lines.push(
-      `chạy khô: không ghi ${relScene}, actions/${name}.json`,
-      `  path: ${JSON.stringify(keys)}`,
-    );
+    lines.push(`chạy khô: không ghi ${relScene}, ${outRel}`, `  path: ${JSON.stringify(keys)}`);
   } else {
     const text = sd.bytes.toString("utf8");
     const bodyText = await formatLike(text, next, async (t) =>
@@ -5065,24 +5071,24 @@ export async function genBoard(o) {
     );
     if (existsSync(out) && !o.force && !(readJson(out).note ?? "").includes("`stickman gen board`"))
       fail(
-        `actions/${name}.json đã có và không phải file \`stickman gen board\` sinh — đổi --name hay --force để đè`,
+        `${outRel} đã có và không phải file \`stickman gen board\` sinh — đổi --name hay --force để đè`,
       );
     const now = readFileSync(sd.file);
     if (sha(now) !== sd.hash)
       throw new GenConflict(`${relScene} đổi trên đĩa trong lúc sinh — chạy lại`, sha(now));
     writeWithBak(sd.file, bodyText, now);
     wrote = { file: relScene, hash: sha(bodyText) };
-    mkdirSync(join(root, "actions"), { recursive: true });
+    mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, await pretty(action.data, out));
     lines.push(
-      `${failed ? "cảnh báo: tự kiểm không đạt, --force nên vẫn ghi" : "đã ghi"} ${relScene} (bản cũ ${relScene}.bak), actions/${name}.json`,
+      `${failed ? "cảnh báo: tự kiểm không đạt, --force nên vẫn ghi" : "đã ghi"} ${relScene} (bản cũ ${relScene}.bak), ${outRel}`,
     );
     if (way === "in")
       await emit(
         root,
         "sit",
         o,
-        join(root, "actions", `${sitName}.json`),
+        genActionPath(root, o.scene, sitName),
         sitRes.action,
         false,
         lines,
@@ -5097,7 +5103,7 @@ export async function genBoard(o) {
   return {
     ok: !failed,
     wrote,
-    file: `actions/${name}.json`,
+    file: outRel,
     name,
     action: action.data,
     scene: next,

@@ -178,6 +178,56 @@ describe("hold_mode", () => {
     assert.ok(all.every((f) => !("note" in f)));
   });
 
+  it("hành động trên cây actions/: `write` vào thư mục, `list` kèm `folder`, `read`/`patch`/`delete` đúng chỗ, tên trùng là lỗi", async () => {
+    const raw = JSON.parse(
+      readFileSync(join(HERE, "../../common/actions/nod-once-3d.json"), "utf8"),
+    );
+    const text = async (name, args) => {
+      const r = await client.callTool({ name, arguments: args });
+      return { error: r.isError, text: r.content.map((c) => c.text).join("\n") };
+    };
+    let r = await text("write", {
+      kind: "actions",
+      file: "t09/lip-t09-a",
+      data: { ...raw, name: "lip-t09-a" },
+    });
+    assert.ok(!r.error, r.text);
+    const nested = join(ws, "actions/t09/lip-t09-a.json");
+    assert.ok(existsSync(nested));
+    const row = (await call("list", { kind: "actions", match: "lip-t09-*" })).files;
+    assert.deepEqual(
+      row.map((f) => [f.file, f.layer, f.folder]),
+      [["lip-t09-a.json", "workspace", "t09"]],
+    );
+    assert.equal((await call("read", { kind: "actions", file: "lip-t09-a" })).name, "lip-t09-a");
+    // không chỉ thư mục: file đã có ở đâu thì đúng chỗ ấy
+    r = await text("patch", { kind: "actions", file: "lip-t09-a", patch: { note: "vá" } });
+    assert.ok(!r.error, r.text);
+    assert.equal(JSON.parse(readFileSync(nested, "utf8")).note, "vá");
+    assert.ok(!existsSync(join(ws, "actions/lip-t09-a.json")));
+    r = await text("write", {
+      kind: "actions",
+      file: "lip-t09-a",
+      data: { ...raw, name: "lip-t09-a" },
+    });
+    assert.ok(r.error && /đã có/.test(r.text), r.text);
+    // tên trùng ở thư mục khác
+    mkdirSync(join(ws, "actions/t10"), { recursive: true });
+    writeFileSync(join(ws, "actions/t10/lip-t09-a.json"), JSON.stringify(raw));
+    r = await text("read", { kind: "actions", file: "lip-t09-a" });
+    assert.ok(
+      r.error &&
+        /`lip-t09-a` có ở actions\/t09\/lip-t09-a\.json, actions\/t10\/lip-t09-a\.json/.test(
+          r.text,
+        ),
+      r.text,
+    );
+    rmSync(join(ws, "actions/t10/lip-t09-a.json"));
+    r = await text("delete", { kind: "actions", file: "lip-t09-a" });
+    assert.ok(!r.error, r.text);
+    assert.ok(!existsSync(nested));
+  });
+
   it("dáng tay: hai lớp, `write` từ chối tên sai, cảnh gọi dáng của thư viện", async () => {
     const own = { fingers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] };
     await assert.rejects(call("write", { kind: "hands", file: "fist", data: own }), /có sẵn/);

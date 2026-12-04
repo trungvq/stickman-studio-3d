@@ -310,5 +310,20 @@ export function setPreviewKeep(raw: Json, ch: ArmCh, on: boolean): Json {
 /** Tên hành động mới hợp lệ cho `actions/<tên>.json` */
 export const ACTION_NAME = /^[a-z0-9][a-z0-9-]*$/;
 
+/** Thư mục con dưới `actions/` (`t09`, `t09/lip`) — cùng luật `FOLDER` của server */
+const ACTION_DIR = /^[a-z0-9][a-z0-9_-]*(?:\/[a-z0-9][a-z0-9_-]*)*$/;
+
+/**
+ * Ô tên của Lưu thành hành động mới: `tên` ghi ở gốc `actions/`, `thư-mục/tên` ghi vào thư mục con ấy; sai luật thì
+ * `null`. Tên vẫn là phần sau gạch chéo cuối, duy nhất trên cả cây
+ */
+export function splitActionPath(s: string): { name: string; dir?: string } | null {
+  const i = s.lastIndexOf("/");
+  const name = s.slice(i + 1);
+  const dir = i < 0 ? undefined : s.slice(0, i);
+  if (!ACTION_NAME.test(name) || (dir !== undefined && !ACTION_DIR.test(dir))) return null;
+  return dir === undefined ? { name } : { name, dir };
+}
+
 /** Có thanh nào lệch khỏi tầm thoải mái: `0` trong, `1` ngoài */
 export const outside = (s: Slot, v: number) => (s.ok && (v < s.ok[0] || v > s.ok[1]) ? 1 : 0);

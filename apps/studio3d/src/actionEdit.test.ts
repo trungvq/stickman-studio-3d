@@ -19,6 +19,7 @@ import {
   setLimb,
   setPreviewKeep,
   setTorso,
+  splitActionPath,
   torsoAt,
   type Json,
 } from "./actionEdit";
@@ -148,5 +149,15 @@ describe("soạn hành động trên JSON thô", () => {
     const raw = { ...action(), keys: [{ t: 0, pose: "idle" }] };
     const out = expandPose(raw, 0, { armRight: [1, 2, 3] });
     expect(keysOf(out)[0].pose).toEqual({ armRight: [1, 2, 3] });
+  });
+});
+
+describe("splitActionPath", () => {
+  it("tên trần ghi ở gốc, `thư-mục/tên` ghi vào thư mục con; sai luật thì null", () => {
+    expect(splitActionPath("moi-3d")).toEqual({ name: "moi-3d" });
+    expect(splitActionPath("t09/moi-3d")).toEqual({ name: "moi-3d", dir: "t09" });
+    expect(splitActionPath("t09/lip/moi-3d")).toEqual({ name: "moi-3d", dir: "t09/lip" });
+    for (const bad of ["../moi-3d", "/moi-3d", "t09/", "T09/moi-3d", "t09//moi-3d", "Moi-3d"])
+      expect(splitActionPath(bad)).toBeNull();
   });
 });

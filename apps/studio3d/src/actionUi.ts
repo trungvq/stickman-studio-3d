@@ -306,7 +306,7 @@ export function renderActCard(box: HTMLElement, m: ActModel, host: ActHost) {
         className: "accent",
         onclick: () => host.save(),
         disabled: !m.dirty || m.busy,
-        title: `Ghi actions/${m.name}.json của repo (Ctrl+S)`,
+        title: `Ghi ${m.name}.json vào actions/ của repo — file đã có thì đúng chỗ cũ (Ctrl+S)`,
       },
       "Lưu",
     ),

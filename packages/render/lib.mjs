@@ -11,6 +11,7 @@ import * as rig from "@stickman3d/rig/core";
 import * as FX from "@stickman3d/fx";
 import { jointSampler, motionData, motionOverlay, motionText, numberEvents } from "./trails.mjs";
 import { threeData, threeShots, threeSize } from "./three.mjs";
+import { treeLayers } from "./tree.mjs";
 import {
   floorGrid,
   floorOverlay,
@@ -23,6 +24,15 @@ import {
 } from "./skeleton.mjs";
 
 export { layersEntry, loadLayers, loadWorld, worldEntry } from "./layers.mjs";
+export {
+  actionTarget,
+  DupeError,
+  dupeLines,
+  FOLDER,
+  findAction,
+  jsonTree,
+  treeLayers,
+} from "./tree.mjs";
 export {
   BONE_SEGS,
   jointSampler,
@@ -253,9 +263,13 @@ export function handShapesIn(names, handsDirs) {
  */
 export function loadScene(scene, actionsDirs, charactersDirs = [], heldDirs = [], handsDirs = []) {
   const actions = {};
+  // `actions/` của repo là cây (thư mục con), tên là tên file không đuôi — `tree.mjs`
+  const index = treeLayers(toDirs(actionsDirs));
   const need = (name) => {
     if (!name || actions[name]) return;
-    const a = rig.parseAction(readJson(findIn(actionsDirs, `${name}.json`)));
+    const hit = index.get(name);
+    if (!hit) throw new Error(`không có ${name}.json trong ${toDirs(actionsDirs).join(", ")}`);
+    const a = rig.parseAction(readJson(hit.path));
     if (!a.success) throw new Error(`${name}: ${a.error.message}`);
     actions[name] = a.data;
   };

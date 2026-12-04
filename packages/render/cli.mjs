@@ -18,6 +18,7 @@ import * as rig from "@stickman3d/rig/core";
 import {
   cliModule,
   commonLayer,
+  findAction,
   findIn,
   layers,
   loadLayers,
@@ -229,7 +230,7 @@ try {
     // `sit-3d,type-3d`: mỗi tên một track, chồng lên nhau theo thứ tự như trong cảnh
     const names = flag("action", "stand-3d");
     const action = names.split(",").map((name) => {
-      const a = rig.parseAction(json(findIn(actionsDirs, `${name}.json`)));
+      const a = rig.parseAction(json(findAction(actionsDirs, name)));
       if (!a.success) die(`${name}: ${a.error.message}`);
       return a.data;
     });

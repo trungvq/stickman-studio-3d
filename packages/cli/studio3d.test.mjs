@@ -627,6 +627,70 @@ describe(
       assert.equal(r.status, 400);
       assert.ok(!existsSync(join(dir, "actions/hong-3d.json")));
     });
+
+    it("/api/action trên cây actions/: file ở thư mục con ghi về đúng chỗ, file mới vào `dir`, tên trùng là lỗi", async () => {
+      const raw = readJson(join(COMMON.actions, "nod-once-3d.json"));
+      const as = (name, note) => ({ ...raw, name, ...(note ? { note } : {}) });
+      const nested = join(dir, "actions/t09/lip/lip-t09-a.json");
+      mkdirSync(join(dir, "actions/t09/lip"), { recursive: true });
+      writeFileSync(nested, JSON.stringify(as("lip-t09-a")));
+      let j = await (await fetch(`${base}/api/library`)).json();
+      assert.equal(j.error, undefined);
+      const e = j.actions.find((a) => a.name === "lip-t09-a");
+      assert.deepEqual([e.layer, e.file, e.path], ["repo", "t09/lip/lip-t09-a.json", undefined]);
+      assert.equal(j.actionsHash["lip-t09-a"], sha(readFileSync(nested)));
+      let r = await post("/api/action?name=lip-t09-a", {
+        action: as("lip-t09-a", "sửa"),
+        hash: j.actionsHash["lip-t09-a"],
+      });
+      let out = await r.json();
+      assert.equal(r.status, 200, out.error);
+      assert.equal(out.file, nested);
+      assert.equal(readJson(nested).note, "sửa");
+      assert.ok(!existsSync(join(dir, "actions/lip-t09-a.json")));
+      // Lưu thành… với thư mục
+      r = await post("/api/action?name=moi-t09-3d", {
+        action: as("moi-t09-3d"),
+        hash: null,
+        create: true,
+        dir: "t09",
+      });
+      out = await r.json();
+      assert.equal(r.status, 200, out.error);
+      assert.equal(out.file, join(dir, "actions/t09/moi-t09-3d.json"));
+      // tên đã có ở thư mục khác: không đẻ bản trùng
+      r = await post("/api/action?name=lip-t09-a", {
+        action: as("lip-t09-a"),
+        hash: null,
+        create: true,
+        dir: "t10",
+      });
+      assert.equal(r.status, 409);
+      assert.ok(!existsSync(join(dir, "actions/t10")));
+      for (const bad of ["../x", "/abs", "T09", "t09/"]) {
+        r = await post("/api/action?name=x-3d", {
+          action: as("x-3d"),
+          hash: null,
+          create: true,
+          dir: bad,
+        });
+        assert.equal(r.status, 400, bad);
+      }
+      // tên trùng trong cây: thư viện báo lỗi kể đủ hai đường, không đè ngầm
+      const dupe = join(dir, "actions/lip-t09-a.json");
+      writeFileSync(dupe, JSON.stringify(as("lip-t09-a")));
+      try {
+        r = await fetch(`${base}/api/library`);
+        j = await r.json();
+        assert.equal(r.status, 500);
+        assert.match(
+          j.error,
+          /`lip-t09-a` có ở actions\/lip-t09-a\.json, actions\/t09\/lip\/lip-t09-a\.json/,
+        );
+      } finally {
+        rmSync(dupe);
+      }
+    });
   },
 );
 

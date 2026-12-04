@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import {
@@ -28,6 +28,7 @@ import {
   worldData,
 } from "./lib.mjs";
 import { formatLike, sha, writeWithBak } from "./rawjson.mjs";
+import { actionTarget, FOLDER } from "@stickman3d/render";
 
 export { sha, writeWithBak };
 
@@ -409,15 +410,15 @@ export function studio3dConfig({
           const hands = handsRaw();
           const data = worldData(ROOT);
           const lib = libraryOf(ROOT, data);
-          // hash của file thắng (repo hay lớp chung): Lưu hành động của repo kiểm nó
+          // hash của file thắng (repo hay lớp chung): Lưu hành động của repo kiểm nó; `file` là đường dưới `actions/` của
+          // lớp ấy (cây của repo: `t09/…`)
           const actionsHash = {};
-          for (const a of lib.actions) {
-            const f = join(a.layer === "repo" ? ACTIONS : COMMON.actions, `${a.name}.json`);
-            if (existsSync(f)) actionsHash[a.name] = sha(readFileSync(f));
-          }
+          for (const a of lib.actions)
+            if (existsSync(a.path)) actionsHash[a.name] = sha(readFileSync(a.path));
           return {
             root: ROOT,
             ...lib,
+            actions: lib.actions.map(({ name, layer, file, raw }) => ({ name, layer, file, raw })),
             actionsHash,
             data,
             heldRaw: held.raw,
@@ -554,17 +555,33 @@ export function studio3dConfig({
         }),
       );
 
-      // hành động của repo: ghi `actions/<tên>.json`. `hash: null` là file mới của repo (hành động lớp chung lưu lần đầu đè
-      // bản chung; `create` thêm điều kiện tên chưa có ở cả hai lớp — Lưu thành hành động mới)
+      // hành động của repo: file đã có trong cây `actions/` thì ghi đúng chỗ ấy, không thì `actions/[<dir>/]<tên>.json`
+      // (`dir` thư mục con, bỏ trống là gốc). `hash: null` là file mới của repo (hành động lớp chung lưu lần đầu đè bản
+      // chung; `create` thêm điều kiện tên chưa có ở cả hai lớp — Lưu thành hành động mới)
       server.middlewares.use(
         "/api/action",
         route(async (req, name) => {
           if (req.method !== "POST") throw new HttpError(405, "chỉ POST");
           if (!NAME.test(name)) throw new HttpError(400, `tên hành động \`${name}\` sai`);
-          const { action, hash, create } = await readBody(req);
-          const file = join(ACTIONS, `${name}.json`);
+          const { action, hash, create, dir } = await readBody(req);
+          if (
+            dir !== undefined &&
+            dir !== null &&
+            dir !== "" &&
+            (typeof dir !== "string" || !FOLDER.test(dir))
+          )
+            throw new HttpError(
+              400,
+              `thư mục \`${dir}\` sai: chữ thường, số, gạch nối, cách nhau bằng /`,
+            );
+          let file;
+          try {
+            file = actionTarget(ACTIONS, name, dir || undefined);
+          } catch (e) {
+            throw new HttpError(409, e.message);
+          }
           const common = join(COMMON.actions, `${name}.json`);
-          const what = `actions/${name}.json`;
+          const what = `actions/${relative(ACTIONS, file).split(sep).join("/")}`;
           return serial(file, async () => {
             const check = (now) => {
               if (hash === null) {
