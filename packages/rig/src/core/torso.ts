@@ -603,7 +603,16 @@ export const INNER_COLLAR = {
    * Áo chui cổ tròn (`crewShirt`): cổ sơ mi lật ra ngoài phủ viền gân như sơ mi mặc riêng (`SHIRT_COLLAR`) — lá cổ rộng
    * `band` sau gáy, hạ `side` hai bên, mũi cổ ở `point` dưới đáy chữ V `front`, nổi `lift` trên mặt khối cho qua viền gân
    */
-  over: { front: 10, closed: 0, stand: 5, band: 7, side: 2.5, point: [11, 9], lift: [4, 2.6], tip: 4 },
+  over: {
+    front: 10,
+    closed: 0,
+    stand: 5,
+    band: 7,
+    side: 2.5,
+    point: [11, 9],
+    lift: [4, 2.6],
+    tip: 4,
+  },
 } as const;
 
 /** Cà vạt của áo trong: `inner.tie`, bỏ trống thì `suit` có, kiểu khác không */
