@@ -10,7 +10,9 @@ không có bước "tạo từ mô tả" — nghĩ ra JSON là việc của mode
 Workspace là thư mục có `characters/`, `actions/`, `scenes/`, `held/`, `hands/` và `pieces/`
 (ảnh PNG của hiệu ứng, [09](09-hieu-ung.md)). `characters/`, `actions/`, `held/` và `hands/` có **bộ chung
 làm lớp dưới** ([05 — Hai lớp](05-repo-video.md#hai-lớp)): đọc và render thấy cả
-hai, ghi chỉ vào workspace. Server đọc `cwd` hoặc `--workspace <dir>`;
+hai, ghi chỉ vào workspace. `actions/` là cây: `list` thêm `folder` cho hành động ở thư mục con; `read`, `patch`,
+`delete` tìm theo tên trên cả cây; `write` / `patch` ghi file đã có về đúng chỗ, file mới ở gốc hay ở thư mục ghi trong
+`file` (`"t09/ten"`); `gen` ghi vào thư mục theo `stickman.folders`. Server đọc `cwd` hoặc `--workspace <dir>`;
 ảnh ghi ra `--out` (mặc định `<workspace>/tmp/mcp`).
 
 ```bash
