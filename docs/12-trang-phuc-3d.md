@@ -33,7 +33,7 @@ ba. `hairline` ở `core/sculpt.ts`; người 3D dựng lưới bằng `sculptMe
 | `bangTo` | −50 | Kinh độ chỗ mái lệch rủ sâu nhất |
 | `bangThick` | 0.1 | Bề dày mép mái lệch, lần bán kính sọ |
 | `length` | 0 | Đuôi tóc dưới tâm đầu bấy nhiêu lần bán kính, đo theo trọng lực; `0` là tóc không rủ |
-| `style` | `plain` | Kiểu: `plain` vỏ trơn, `neat` chải gọn có rãnh ngôi và lọn chải, `spiky` lọn lá dày toả từ xoáy và mái răng cưa, `round` mái bằng khối tròn phồng, `center` ngôi giữa mái rẽ hai bên, `bob` đuôi cụp, `shoulder` ngang vai gợn sóng, `slick` trán cao vuốt ngược, `curly` xoăn búp, `bald` hói đỉnh chỉ còn vành tóc, `pony` đuôi ngựa, `bun` búi, `messy` ngắn xù mái răng cưa đuôi so le, `afro` xoăn bồng ôm cả đầu, `buzz` đầu đinh sát da, `crop` tròn ngắn có lọn xoáy, `quiff` mái dựng vuốt ngược, `anime` lọn dẹt nhọn chảy từ xoáy, `layered` nhiều lớp lọn nướng từ lưới mẫu; hình của kiểu ở bảng `SCULPT_STYLES` |
+| `style` | `plain` | Kiểu: `plain` vỏ trơn, `neat` chải gọn có rãnh ngôi và lọn chải, `spiky` lọn lá dày toả từ xoáy và mái răng cưa, `round` mái bằng khối tròn phồng, `center` ngôi giữa mái rẽ hai bên, `bob` đuôi cụp, `shoulder` ngang vai gợn sóng, `slick` trán cao vuốt ngược, `curly` xoăn búp, `bald` hói đỉnh chỉ còn vành tóc, `pony` đuôi ngựa, `bun` búi, `messy` ngắn xù mái răng cưa đuôi so le, `afro` xoăn bồng ôm cả đầu, `buzz` đầu đinh sát da, `crop` tròn ngắn có lọn xoáy, `quiff` mái dựng vuốt ngược, `anime` lọn dẹt nhọn chảy từ xoáy, `layered` nhiều lớp lọn nướng từ lưới mẫu, `curtainBob` [bob mái rèm](#bob-mái-rèm), `centerBob` [bob ngôi giữa](#bob-ngôi-giữa); hình của kiểu ở bảng `SCULPT_STYLES` |
 | `spike` | 1 | Hệ số nhân chiều dài gai, lọn vuốt và lọn dẹt của kiểu; `0` tắt cả ba |
 | `crownSide` / `crownBack` | 22 / 32 | Kiểu hói: vĩ độ mép trên vành tóc ở hai bên, sau gáy |
 | `crownFrom` / `crownEase` | 80 / 12 | Kiểu hói: kinh độ mũi trước của vành, và số độ kinh từ mũi tới chỗ vành mở hết bề cao |
@@ -51,12 +51,15 @@ ba. `hairline` ở `core/sculpt.ts`; người 3D dựng lưới bằng `sculptMe
 | `wispLength` | 0.8 | Tóc con: ngọn rủ tới bấy nhiêu lần bán kính dưới tâm đầu, `0…1.4` |
 | `wispCurl` | 0.4 | Tóc con: ngọn cong vào má, `0` rủ thẳng, `1` cong nhiều |
 | `wispWidth` | 0.06 | Tóc con: nửa bề rộng chân lọn, lần bán kính, `0.02…0.2` |
+| `cardLength` | 1 | [Lọn nướng](#lọn-nướng-từ-lưới-mẫu): phần dưới `CARD_HANG_Y` dài bấy nhiêu lần bản nướng, `0.2…2.5` |
+| `cardWidth` | 1 | Lọn nướng: bề ngang và bề dày mỗi lọn bấy nhiêu lần bản nướng, `0.3…2` |
+| `cardKeep` | 1 | Lọn nướng: giữ bấy nhiêu phần số lọn, bỏ cố định theo thứ tự lọn |
 
 Mặc định là tóc ngắn rẽ ngôi lệch của nam. `SCULPT_PRESETS` là bộ số mẫu — `short`
 (tóc nam ngắn), `buzz` (đầu đinh, `style: "buzz"`), `crop` (tròn ngắn, `style: "crop"`), `quiff` (mái dựng vuốt ngược, `style: "quiff"`), `spiky` (rối gai, `style: "spiky"`), `neat` (rẽ ngôi chải gọn,
 `style: "neat"`), `slick` (vuốt ngược, `style: "slick"`), `curly` (xoăn búp, `style: "curly"`), `afro` (xoăn bồng, `style: "afro"`), `bald` (hói đỉnh, `style: "bald"`), `baldLight` (hói nhẹ), `baldFront` (hói trán), `ponyHigh` (đuôi ngựa buộc cao, `style: "pony"`), `ponyLow` (đuôi ngựa buộc thấp), `bun` (búi cao, `style: "bun"`), `messy` (ngắn xù, `style: "messy"`, `length` 1.05), `round` (mái bằng tròn, `style: "round"`), `bang` (mái lệch), `curtainBob` (bob mái rèm, `style: "curtainBob"`), `bob`
 (ngang cằm, `style: "bob"`, `length` 0.91), `shoulder`
-(ngang vai mái lệch, `style: "shoulder"`, `length` 1.35), `center` (ngôi giữa dài, `style: "center"`), `anime` (anime lởm chởm, `style: "anime"`), `layered` (nhiều lớp lọn mái rẽ lệch, `style: "layered"`); áp mẫu là
+(ngang vai mái lệch, `style: "shoulder"`, `length` 1.35), `center` (ngôi giữa dài, `style: "center"`), `anime` (anime lởm chởm, `style: "anime"`), `layered` (nhiều lớp lọn mái rẽ lệch, `style: "layered"`), `centerBob` (bob ngôi giữa, `style: "centerBob"`); áp mẫu là
 thay cả `sculpt`. `sculptPresetOf` cho biết bộ số đang đúng bằng mẫu nào.
 
 Các mẫu dưới đây ghép từ kiểu sẵn có và trường chung, không có hình riêng:
@@ -283,22 +286,33 @@ Như lọn vuốt, đổi dấu `part` là lật gương cả lọn.
 
 ### Lọn nướng từ lưới mẫu
 
-Kiểu `layered` là vỏ mỏng phủ bởi **lọn nướng** (`cards` của bảng kiểu): đường đi và bề ngang từng lọn lấy từ một lưới
-tóc mẫu dựng bằng dải tóc phẳng (hair card), không phải số tay. Bảng `SCULPT_CARDS` (`core/sculptCards.ts`) giữ mỗi bộ
-lọn thành một chuỗi base64: mỗi lọn là dãy hàng từ chân tới ngọn, mỗi hàng là tâm và nửa bề ngang (véc-tơ) trên sọ đơn
-vị trước khi uốn theo đầu, ngôi lệch về `+x`.
+Kiểu `layered` (cùng `curtainBob`, `centerBob`) là vỏ mỏng phủ bởi **lọn nướng** (`cards` của bảng kiểu): đường đi và
+bề ngang từng lọn lấy từ một lưới tóc mẫu dựng bằng dải tóc phẳng (hair card) hay dựng khối, không phải số tay. Bảng
+`SCULPT_CARDS` (`core/sculptCards.ts`) giữ mỗi bộ lọn thành một chuỗi base64: mỗi lọn là dãy hàng từ chân tới ngọn, mỗi
+hàng là tâm và nửa bề ngang (véc-tơ) trên sọ đơn vị trước khi uốn theo đầu, ngôi lệch về `+x`.
 
-- `cards: [bộ, thick, taper]`: tiết diện mỗi hàng là vòng dẹt `RING` đỉnh, rộng bằng nửa bề ngang của hàng, dày `thick`
+- `cards: [bộ, thick, taper, part]`: tiết diện mỗi hàng là vòng dẹt `RING` đỉnh, rộng bằng nửa bề ngang của hàng, dày `thick`
   lần nửa bề ngang theo pháp tuyến dải quay ra ngoài sọ; `taper` `0…1` thon về mũi nhọn như lọn dẹt (`0` giữ bề ngang
-  của dải mẫu tới ngọn). Hàng cuối là mũi một đỉnh.
+  của dải mẫu tới ngọn). Hàng cuối là mũi một đỉnh. `part` là kinh độ ngôi của bản nướng (`0` ngôi giữa).
 - Lọn đi qua `humanHair` như lọn dẹt, nên ôm đầu `human` theo độ lệch mặt sọ; đổi dấu `part` thì lật gương cả bộ;
-  `spike` bằng `0` thì không có lọn (số khác không đổi chiều dài); mũ bỏ lọn có chân trong lòng mũ.
+  `|part|` khác kinh độ ngôi của bản nướng thì phần đỉnh xoay quanh trục dọc cho ngôi tới đó, đủ góc từ độ cao
+  `CARD_TWIST_Y[1]` lên, nhạt dần về `0` ở `CARD_TWIST_Y[0]`; `spike` bằng `0` thì không có lọn (số khác không đổi chiều
+  dài); mũ bỏ lọn có chân trong lòng mũ.
+- `cardLength` kéo dài hay cắt ngắn phần lọn dưới `CARD_HANG_Y` (giữ số hàng), `cardWidth` nhân bề ngang và bề dày,
+  `cardKeep` bỏ bớt lọn theo `hash` thứ tự lọn. Bộ nướng từ mẫu khối thì lọn xếp kín mặt ngoài khối tóc, nên `cardKeep`
+  dưới `1` để lộ lớp trong và vỏ thành khe.
 - Vỏ bên dưới lấy chân tóc của JSON: đặt `front`, `ear`, `sideburn` cho vỏ phủ tới mép lọn ở trán, mai, không thì da
   lộ qua khe lọn.
 - Nướng một bộ: đặt đầu ma-nơ-canh của lưới mẫu khớp sọ rig (cầu khớp phần sọ trên, ICP theo góc cúi và tỉ lệ), mỗi đỉnh
   dải giữ hướng từ tâm sọ và độ cao trên mặt đầu mẫu, đặt lại đúng hướng ấy trên sọ đơn vị; độ từ đỉnh giãn cho mắt
   đầu mẫu trùng mắt mặt chibi (mắt thấp hơn). Bỏ lọn không lộ ra ở hướng nhìn nào (trừ từ dưới cằm) hay lộ quá ít, lấy
   mẫu lại theo chiều dài, nới bề ngang cho lọn đè nhau thành mảng: nhiều lọn mảnh thì nét viền giữa các lọn rối.
+- Mẫu dựng khối (lưới điêu khắc, mỗi đảo UV là một tấm mặt ngoài khối tóc, đuôi tách ngón) không có dải để lấy mép:
+  mỗi tấm tính khoảng cách trắc địa từ chỗ gần ngôi giữa nhất (mặt `x = 0` trên vĩ độ 35°), lát theo từng mức thành đoạn
+  cắt ngang (đoạn mỏng như vòng quanh lọn dạng ống thì gập về đường giữa), chia mỗi đoạn thành làn rộng chừng `lane`.
+  Làn đi tiếp xuống mức sau trong cùng mảnh tấm, nên ngón tách ra thì làn theo ngón và đuôi so le theo mẫu; đoạn hẹp
+  lại thì bớt làn, rộng ra thì tách làn mới từ hàng trước của làn bên cạnh (chân chìm trong lọn cũ). Làn mọc từ ngôi
+  có thêm một hàng chân trên mặt sọ. Mỗi làn là một lọn; lọn mượt theo chiều dài trước khi lấy mẫu lại.
 - Bộ `layered`: tóc nam ngắn nhiều lớp, ngôi lệch, mái rẽ cong móc xuống mày, phủ nửa tai, gáy so le; 231 lọn, độ từ
   đỉnh giãn `1.17`, bề ngang `1.4`. Mẫu `layered` có `front` 38, `ear` 4, `sideburn` 28, `nape` −24, `part` 30, `fringe`
   10, `volume` 0.06. Lưới gấp ba kiểu `anime` (khoảng 31 nghìn tam giác).
@@ -365,6 +379,26 @@ mảng rủ của vỏ trùm lên lọn thì lọn chỉ thò ra thành mảnh v
 - Vỏ: mái `split`, `reach` 68, đỉnh bo `partRound` 12, mỏng ở chân tóc rồi dày dần (`rim` 0.25, `ease` 0.35).
 - Lọn `cards: ["curtainBob", 0.3, 0.3]`, nướng bằng `tools/nuong-toc.mjs` với `--crop 2.33 --klat 1 --min 0 --widen 1.3
   --rows 16 --thick 0.3 --taper 0.3`.
+
+### Bob ngôi giữa
+
+Kiểu `centerBob` (mẫu `centerBob`: `front` 46, `ear` 0, `part` 0, `fringe` 14, `volume` 0.05, `wisps` 5, `wispAt` 66,
+`wispLength` 1, `wispCurl` 0.1, `wispWidth` 0.16) là bob ngang cằm ngôi giữa, tóc thẳng mềm, dựng như `curtainBob`: vỏ
+mỏng không rủ, phủ bởi 73 lọn nướng từ một lưới bob dựng khối. Ngôi giữa rõ từ trán tới đỉnh, đỉnh nằm sát sọ; mái nhọn rẽ
+hai bên, một bên rủ xuống mày, bên kia quét ra thái dương; hai mảng mái dài từ đỉnh rủ trước má, dừng ngang cằm, cân
+hai bên; đuôi thuôn so le ngang cằm, khối dưới khum vào gáy, gáy hai lớp (lớp ngoài tách ngón, lớp trong lộ ra dưới). Lưới mẫu để lộ tai giữa
+mảng mái và khối sau; đầu rig không có tai nên mẫu thêm năm [tóc con](#tóc-con-quanh-mặt) rộng mỗi bên che thái dương,
+má. Khác
+`curtainBob`: ngôi giữa chứ không lệch, mái rủ thẳng chứ không quét chéo che trán, đuôi nhọn so le chứ không cong hất ra.
+
+- Vỏ: như `curtainBob` (mái `split`, `reach` 68, `partRound` 12, `rim` 0.25, `ease` 0.35).
+- Lọn `cards: ["centerBob", 0.2, 0.6, 0]` (mỏng, đuôi thuôn dài), nướng bằng `tools/nuong-toc.mjs` từ lưới khối:
+  `--head Body --rest --crop 0.25 --lane 0.25 --crown 0.5 --floor=-1.12 --tuck 0.25 --klat 1 --min 0.02 --widen 1.5
+  --rows 16 --thick 0.3 --taper 0.3 --shell '{"front":46,"part":0,"fringe":14,"volume":0.05}'`: `--crown` hạ khối đỉnh
+  (tóc mẫu anime dày trên sọ), `--floor` uốn mềm mảng mái dài về ngang cằm, `--tuck` khum khối dưới vào gáy, `--widen`
+  1.5 cho lọn đè nhau bớt bậc.
+- `part` khác `0` xoay phần đỉnh thành ngôi lệch; `cardLength` dài, ngắn đuôi; `cardKeep` dưới `1` để lộ khe (lọn xếp
+  kín mặt ngoài).
 
 ### Đuôi ngựa và búi
 
@@ -778,9 +812,36 @@ Dài theo bán kính sọ.
   đầu): `act` gọi `hangJewelry` sau khi đặt khớp, quay nhóm cho trục `−y` của nó chỉ thẳng xuống thế giới — nghiêng đầu,
   cúi chào thì bông vẫn rủ. Cảnh tự đặt khớp (không qua `act`) thì gọi `hangJewelry(fig)` sau `updateMatrixWorld`. Không
   đung đưa theo thời gian.
-- `pieces.headAcc` dựng khối chỉ có `earrings` thì không cắm trâm mặc định; muốn cả trâm thì khai `pin`.
+- `pieces.headAcc` dựng khối chỉ có `earrings` (hay `headband`) thì không cắm trâm mặc định; muốn cả trâm thì khai `pin`.
 - Nét bóng dáng hậu kỳ mảnh `0.012`; vật `userData.noEdge` (xem [Dây chuyền](#dây-chuyền)).
 - `earringMesh` ra tam giác kim loại, viên và phần thõng (tính từ chỗ treo) ở hệ sọ đơn vị.
+
+## Băng đô
+
+`pieces.headAcc.headband` với `src: "sculpt"` là băng đô của **người 3D**: một bản cong tròn cạnh vắt qua đỉnh đầu từ
+trên tai bên này sang bên kia, nằm trên mặt ngoài tóc dựng khối. Cùng socket với [trâm](#trâm-cài-búi) và
+[bông tai](#bông-tai); không khai thì không có.
+
+```json
+"headAcc": { "src": "sculpt", "headband": { "color": "#A99BCB" } }
+```
+
+Dài theo bán kính sọ.
+
+| Trường | Mặc định | Nghĩa |
+|---|---:|---|
+| `color` | `#e0607e` | Màu băng |
+| `width` | 0.14 | Bề ngang bản (dọc đầu, trước ra sau) |
+| `thick` | 0.05 | Bề dày bản |
+| `at` | -20 | Nghiêng mặt băng quanh trục hai tai, độ: `0` thẳng đứng qua đỉnh, dương ra sau (xa chân mái), âm tới trước (sát chân mái); −60…60 |
+
+- **Bám mặt tóc**: mỗi điểm dọc cung bắn tia từ tâm sọ qua cả bề ngang bản, lấy chỗ cao nhất của tam giác tóc (vỏ, lọn
+  nướng, tóc rủ) hay sọ trong cửa sổ ±6°, rồi làm trơn không hạ dưới mặt tóc: băng vắt qua rãnh giữa các lọn như vành
+  cứng, không lún vào lọn, không lơ lửng. Không có tóc thì băng nằm trên sọ.
+- Hai đầu dừng 14° trên mặt ngang qua tâm sọ (trên tai), quãng 12° cuối thu nhỏ còn `0.6` và chìm vào tóc một bề dày.
+- Mặt băng luôn chứa trục hai tai: `at` chỉ nghiêng ra trước, ra sau; không xoay lệch trái phải.
+- Kiểu tóc nào cũng mang được (`bob`, `bun`, `centerBob`…); búi, đuôi ngựa nằm trên đường băng thì băng vắt qua chân búi.
+- Nét bóng dáng hậu kỳ mảnh `0.016`. `headbandMesh` ra tam giác ở hệ sọ đơn vị.
 
 ## Thân áo dựng khối
 

@@ -296,28 +296,40 @@ người-tay một TSV theo khung.
 
 ## Nướng tóc từ lưới mẫu
 
-Đổi một lưới tóc dựng bằng dải tóc phẳng (hair card) thành bộ lọn của `SCULPT_CARDS` cho một kiểu tóc
+Đổi một lưới tóc dựng bằng dải tóc phẳng (hair card) hay dựng khối thành bộ lọn của `SCULPT_CARDS` cho một kiểu tóc
 ([docs/12](docs/12-trang-phuc-3d.md#lọn-nướng-từ-lưới-mẫu)). Cần Blender trên PATH; có ImageMagick thì ảnh soi được ghép.
 
 ```bash
 pnpm --filter @stickman3d/rig build && node tools/nuong-toc.mjs <mẫu.fbx|.blend|.glb|.obj> --set <tên> \
   [--hair Hair] [--head Dummy] [--crop auto|<số>] [--klat 1.17] [--min 0.08] [--widen 1.4] [--rows 9] \
-  [--thick 0.35] [--taper 0.3] [--mirror] [--shell '<json chân tóc vỏ>'] [--out <thư mục>] [--write "<mô tả>"]
+  [--thick 0.35] [--taper 0.3] [--mirror] [--rest] [--lane <bề ngang>] [--crown 1] [--floor=<y>] [--tuck 0] \
+  [--shell '<json chân tóc vỏ>'] [--out <thư mục>] [--write "<mô tả>"]
 ```
 
 - **Mẫu**: lưới tóc (`--hair`) có UV chạy dọc từng dải, kèm lưới đầu ma-nơ-canh (`--head`); mặt nhìn `−y` của Blender
   (phím 1 thấy mặt); dải UV thẳng hàng hay xiên (hai mép lệch nhau theo chiều dọc) đều đọc được. Đầu nào của dải là chân thì cả bộ theo một chiều UV, chọn theo đa số "đầu cao hơn là chân".
+- **Mẫu dựng khối** (lưới điêu khắc, đảo UV là tấm mặt ngoài khối tóc chứ không phải dải): `--lane <bề ngang>` (bán
+  kính sọ, `0.25` là vừa) cắt từng tấm theo khoảng cách trắc địa từ ngôi giữa (mặt `x = 0`, cả mẫu ngôi lệch) rồi chia
+  làn thành lọn ([docs/12](docs/12-trang-phuc-3d.md#lọn-nướng-từ-lưới-mẫu)); `--rest` đọc lưới gắn armature ở tư thế
+  dựng (đầu thẳng) và bỏ modifier Solidify (vỏ viền) của tóc và đầu. Đầu ma-nơ-canh nằm trong lưới cả thân thì
+  `--head <thân>` kèm `--crop` bằng số: `auto` có thể trượt qua cổ xuống thân, dòng `chuyen:` báo cúi chạm ±15°.
 - **Ra** ở `tmp/nuong-toc/<tên>/`: `so.png` (trên: mẫu đặt vào hệ đầu rig, dưới: lọn đã nướng trên sọ rig, năm góc),
   `<tên>.b64`, các OBJ. `--write` ghi bộ vào `packages/rig/src/core/sculptCards.ts`; còn lại tay: kiểu trong
-  `SCULPT_STYLES` với `cards: [tên, thick, taper]`, tên kiểu ở `SCULPT_STYLE_NAMES`, mẫu ở `SCULPT_PRESETS`, mục docs 12.
+  `SCULPT_STYLES` với `cards: [tên, thick, taper, kinh độ ngôi của mẫu]`, tên kiểu ở `SCULPT_STYLE_NAMES`, mẫu ở `SCULPT_PRESETS`, mục docs 12.
 - **Soi bằng bộ vẽ thật**: `stickman-render` một nhân vật mang kiểu mới ở năm góc, cắt cận đầu; soi cả tóc màu sáng, vì
   tóc đen giấu nét viền rối giữa các lọn.
 - **Số**: dòng `chuyen:` in sai số căn (≲ 0,1 bán kính sọ là được) và góc cúi (chạm ±15° là căn hỏng). `--crop` là khúc
   đầu tính từ đỉnh (đơn vị của mẫu), `auto` tìm cổ; `--klat` giãn độ từ đỉnh cho mắt đầu mẫu trùng mắt mặt chibi;
   `--min` ngưỡng phần lộ giữ lọn; `--widen` nới bề ngang cho lọn đè nhau thành mảng; `--mirror` khi ngôi của mẫu ở bên
-  phải người (dữ liệu giữ ngôi ở `+x`); `--shell` chân tóc của vỏ nền lúc lọc lọn khuất, đặt như mẫu của kiểu.
+  phải người (dữ liệu giữ ngôi ở `+x`); `--shell` chân tóc của vỏ nền lúc lọc lọn khuất, đặt như mẫu của kiểu;
+  `--crown` nhân độ cao tóc trên mặt đầu mẫu từ vĩ độ 50° lên (nhạt dần về `1` ở 10°) khi tóc mẫu phồng cao hơn đầu rig;
+  `--floor=<y>` uốn mềm phần lọn thấp hơn `y + 0.3` để không xuống quá độ cao `y` của sọ đơn vị (cằm khoảng `−1.1`; số âm
+  phải viết liền dấu `=`); `--tuck` (0–1) khum phần lọn dưới `y −0.3` ở sau và hai bên vào trong, kiểu bob.
 - **Bộ đã nướng**: `layered` từ `DummyHair.fbx` với `--crop 0.24`, còn lại mặc định; `curtainBob` từ `HairV.blend` với
-  `--crop 2.33 --klat 1 --min 0 --widen 1.3 --rows 16 --thick 0.3 --taper 0.3`.
+  `--crop 2.33 --klat 1 --min 0 --widen 1.3 --rows 16 --thick 0.3 --taper 0.3`; `centerBob` từ
+  `Anime+Girl+Kawaii.blend` (lưới khối, tóc `Hair`, đầu trong `Body`) với `--head Body --rest --crop 0.25 --lane 0.25
+  --crown 0.5 --floor=-1.12 --tuck 0.25 --klat 1 --min 0.02 --widen 1.5 --rows 16 --thick 0.3 --taper 0.3
+  --shell '{"front":46,"part":0,"fringe":14,"volume":0.05}'`.
 
 ## Đèn trong nhà
 

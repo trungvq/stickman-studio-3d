@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseCharacter, SculptSchema, type Sculpt } from './core/schema';
-import { rootLat, SCULPT_PRESETS, SCULPT_STYLES } from './core/sculpt';
+import { cardRings, rootLat, SCULPT_PRESETS, SCULPT_STYLES } from './core/sculpt';
 import { sculptMesh } from './sculpt';
 import { fromCharacter, type CharacterJson } from './stickman';
 import { freeze } from './crowd';
@@ -73,6 +73,23 @@ describe('tóc gai', () => {
   });
 });
 
+describe('bob ngôi giữa', () => {
+  const locks = cardRings(SculptSchema.parse(SCULPT_PRESETS.centerBob.sculpt));
+  const root = (l: number[][][]) => l[0].reduce((a, p) => a + p[0], 0) / l[0].length;
+  it('lọn mọc từ ngôi giữa sang cả hai bên', () => {
+    expect(locks.filter((l) => root(l) > 0.05).length).toBeGreaterThan(20);
+    expect(locks.filter((l) => root(l) < -0.05).length).toBeGreaterThan(20);
+  });
+  it('hai mảng mái dài rủ trước má tới cằm, không quá cằm, hai bên ngang nhau', () => {
+    const low = (side: number) => Math.min(...locks.map((l) => l[l.length - 1][0]).filter(([x, , z]) => z > 0 && x * side > 0.3).map(([, y]) => y));
+    for (const side of [1, -1]) {
+      expect(low(side)).toBeLessThan(-1.05);
+      expect(low(side)).toBeGreaterThan(-1.13);
+    }
+    expect(Math.abs(low(1) - low(-1))).toBeLessThan(0.1);
+  });
+});
+
 describe('tóc vuốt ngược', () => {
   const m = sculptMesh(SCULPT_PRESETS.slick.sculpt);
   it('nhìn nghiêng mái vát ra sau, không dựng vách', () => {
@@ -111,6 +128,8 @@ describe('trường JSON của tóc', () => {
     ['cardWidth', P.curtainBob.sculpt, 1.3],
     ['cardKeep', P.layered.sculpt, 0.7],
     ['part', P.curtainBob.sculpt, 30],
+    ['cardLength', P.centerBob.sculpt, 1.3],
+    ['part', P.centerBob.sculpt, 20],
   ];
   for (const [key, s, v] of cases)
     it(`đọc \`${key}\``, () => {

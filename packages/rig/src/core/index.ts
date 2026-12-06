@@ -17,6 +17,7 @@ export * from "./hand";
 export * from "./drape";
 export * from "./hat";
 export * from "./jewelry";
+export * from "./headband";
 export * from "./handLibrary";
 export * from "./handMesh";
 export * from "./humanHead";

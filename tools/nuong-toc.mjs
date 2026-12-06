@@ -1,9 +1,11 @@
 // Nướng tóc từ lưới mẫu dựng bằng dải tóc phẳng (hair card) ra một bộ lọn của `SCULPT_CARDS` (`core/sculptCards.ts`):
 // Blender đọc mẫu, tách dải theo đảo UV, căn đầu ma-nơ-canh vào sọ rig và chuyển mép dải sang sọ đơn vị (`nuong-toc/chuyen.py`);
+// mẫu dựng khối (`--lane`) thì mỗi đảo UV là một tấm, cắt lớp từ ngôi và chia làn thành lọn;
 // lọn dựng bằng chính `cardRings` của rig, bỏ lọn không lộ ra (`nuong-toc/loc.py`), lấy mẫu lại, nới bề ngang, mã base64;
 // ảnh soi năm góc mẫu / lọn đã nướng (`nuong-toc/xem.py`). Cần Blender trên PATH và `pnpm --filter @stickman3d/rig build`.
 // node tools/nuong-toc.mjs <mẫu.fbx|.blend|.glb|.obj> --set <tên> [--hair Hair] [--head Dummy] [--crop auto|<số>]
-//   [--klat 1.17] [--min 0.08] [--widen 1.4] [--rows 9] [--thick 0.35] [--taper 0.3] [--mirror]
+//   [--klat 1.17] [--min 0.08] [--widen 1.4] [--rows 9] [--thick 0.35] [--taper 0.3] [--mirror] [--rest] [--lane <bề ngang>]
+//   [--crown 1] [--floor=<y>] [--tuck 0]
 //   [--shell '{"front":38,"ear":4,"sideburn":28,"nape":-24,"volume":0.06}'] [--out tmp/nuong-toc/<tên>] [--write "<mô tả>"]
 // Xem README § Nướng tóc, docs/12-trang-phuc-3d.md#lọn-nướng-từ-lưới-mẫu.
 import { spawnSync } from "node:child_process";
@@ -30,6 +32,11 @@ const { values: o, positionals } = parseArgs({
     thick: { type: "string", default: "0.35" },
     taper: { type: "string", default: "0.3" },
     mirror: { type: "boolean", default: false },
+    rest: { type: "boolean", default: false },
+    lane: { type: "string", default: "0" },
+    crown: { type: "string", default: "1" },
+    floor: { type: "string", default: "none" },
+    tuck: { type: "string", default: "0" },
     shell: {
       type: "string",
       default: '{"front":38,"ear":4,"sideburn":28,"nape":-24,"volume":0.06}',
@@ -56,6 +63,7 @@ function blender(script, args) {
     [
       "-b",
       "--factory-startup",
+      "--disable-autoexec",
       "-noaudio",
       "--python-exit-code",
       "1",
@@ -100,6 +108,11 @@ blender("chuyen.py", [
   o.crop,
   o.klat,
   o.mirror ? "1" : "0",
+  o.rest ? "1" : "0",
+  o.lane,
+  o.crown,
+  o.floor,
+  o.tuck,
 ]);
 const T = JSON.parse(readFileSync(at("chuyen.json"), "utf8"));
 
@@ -148,7 +161,7 @@ function lockObj(key, file) {
     : encode(keepIds.has.bind(keepIds));
   const plain = core.SCULPT_STYLES.plain;
   const saved = plain.cards;
-  plain.cards = [key, +o.thick, +o.taper];
+  plain.cards = [key, +o.thick, +o.taper, 30];
   const sets = core.cardRings(core.SculptSchema.parse({ style: "plain", part: 30 }));
   plain.cards = saved;
   obj.text = "";
@@ -244,7 +257,7 @@ if (o.write !== undefined) {
     );
   writeFileSync(file, src);
   console.log(
-    `ghi bộ \`${o.set}\` vào ${file}; kiểu dùng bộ: \`cards: ["${o.set}", ${o.thick}, ${o.taper}]\` trong SCULPT_STYLES`,
+    `ghi bộ \`${o.set}\` vào ${file}; kiểu dùng bộ: \`cards: ["${o.set}", ${o.thick}, ${o.taper}, <kinh độ ngôi của mẫu>]\` trong SCULPT_STYLES`,
   );
 }
 

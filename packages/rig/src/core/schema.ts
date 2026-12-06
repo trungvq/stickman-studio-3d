@@ -67,6 +67,7 @@ export const SCULPT_STYLE_NAMES = [
   "anime",
   "curtainBob",
   "layered",
+  "centerBob",
 ] as const;
 
 /** Bên có tóc con rủ quanh mặt: `both` hai bên, `right` bên phải người (`−x`), `left` bên trái */
@@ -79,7 +80,8 @@ export const SculptSchema = z.object({
    * `curly` xoăn búp; `bald` hói đỉnh, chỉ còn vành tóc hai bên và sau gáy; `pony` đuôi ngựa; `bun`
    * búi; `messy` ngắn xù, đuôi so le; `afro` xoăn bồng ôm cả đầu; `buzz` đầu đinh sát da; `crop` tròn ngắn mái bằng có lọn xoáy;
    * `quiff` mái dựng cao vuốt ngược; `anime` lọn dẹt nhọn chảy từ xoáy, mái rủ, mai và gáy hất ra; `curtainBob` bob mái rèm
-   * rẽ hai bên, mảng rủ lệch, đuôi hất ra; `layered` nhiều lớp lọn dẹt nướng từ lưới mẫu, ngôi lệch mái rẽ cong
+   * rẽ hai bên, mảng rủ lệch, đuôi hất ra; `layered` nhiều lớp lọn dẹt nướng từ lưới mẫu, ngôi lệch mái rẽ cong;
+   * `centerBob` bob ngang cằm ngôi giữa, hai mảng mái dài ôm má, đuôi và gáy so le nhọn
    */
   style: z.enum(SCULPT_STYLE_NAMES).default("plain"),
   /** Vĩ độ chân tóc giữa trán */
@@ -150,7 +152,7 @@ export const SculptSchema = z.object({
   wispCurl: z.number().min(0).max(1).default(0.4),
   /** Tóc con: nửa bề rộng chân lọn, lần bán kính sọ */
   wispWidth: z.number().min(0.02).max(0.2).default(0.06),
-  /** Lọn nướng (`layered`, `curtainBob`): phần đuôi dưới tai dài bấy nhiêu lần bản nướng; `1` đúng bản nướng */
+  /** Lọn nướng (`layered`, `curtainBob`, `centerBob`): phần đuôi dưới tai dài bấy nhiêu lần bản nướng; `1` đúng bản nướng */
   cardLength: z.number().min(0.2).max(2.5).default(1),
   /** Lọn nướng: bề ngang (và bề dày) mỗi lọn bấy nhiêu lần bản nướng */
   cardWidth: z.number().min(0.3).max(2).default(1),
@@ -299,6 +301,21 @@ export const PinSchema = z.object({
   thick: z.number().default(0.02),
   /** Bán kính hạt */
   bead: z.number().default(0.065),
+});
+
+/**
+ * Băng đô của người 3D (`pieces.headAcc.headband`): bản cong vắt qua đỉnh từ trên tai bên này sang bên kia, nằm trên mặt
+ * tóc. Dài theo bán kính sọ. docs/12-trang-phuc-3d.md#băng-đô
+ */
+export const HeadbandSchema = z.object({
+  /** Màu băng */
+  color: z.string().default("#e0607e"),
+  /** Bề ngang bản */
+  width: z.number().positive().default(0.14),
+  /** Độ dày bản */
+  thick: z.number().positive().default(0.05),
+  /** Mặt băng nghiêng ra sau bấy nhiêu độ so với mặt đứng qua hai tai; âm là tiến ra trước, về phía chân mái */
+  at: z.number().min(-60).max(60).default(-20),
 });
 
 /**
@@ -834,6 +851,7 @@ export const SocketPieceSchema = piece.extend({
   glasses: GlassesSchema.optional(),
   hat: HatSchema.optional(),
   pin: PinSchema.optional(),
+  headband: HeadbandSchema.optional(),
   drape: DrapeSchema.optional(),
   shades: ShadesSchema.optional(),
   necklace: NecklaceSchema.optional(),
@@ -1032,12 +1050,13 @@ export const CharacterSchema = z.object({
           hat: HatSchema.optional(),
         })
         .prefault({}),
-      /** Phụ kiện đội trên mũ / bám sọ: sừng, tai, vòng hoa — đứng yên khi lắc đầu; `sculpt` là trâm cài búi (`pin`) và bông tai (`earrings`) của người 3D */
+      /** Phụ kiện đội trên mũ / bám sọ: sừng, tai, vòng hoa — đứng yên khi lắc đầu; `sculpt` là trâm cài búi (`pin`), bông tai (`earrings`) và băng đô (`headband`) của người 3D */
       headAcc: piece
         .extend({
           src: z.enum(["none", "sculpt"]).default("none"),
           pin: PinSchema.optional(),
           earrings: EarringsSchema.optional(),
+          headband: HeadbandSchema.optional(),
         })
         .prefault({}),
       /** Phụ kiện dán lên mặt: kính, sẹo, mặt nạ — trôi đúng bằng nét mặt; `sculpt` là kính dựng khối */
@@ -1078,6 +1097,7 @@ export type Drape = z.infer<typeof DrapeSchema>;
 export type Shades = z.infer<typeof ShadesSchema>;
 export type Necklace = z.infer<typeof NecklaceSchema>;
 export type Earrings = z.infer<typeof EarringsSchema>;
+export type Headband = z.infer<typeof HeadbandSchema>;
 export type Garment = z.infer<typeof GarmentSchema>;
 export type Wrap = z.infer<typeof WrapSchema>;
 export type Open = z.infer<typeof OpenSchema>;

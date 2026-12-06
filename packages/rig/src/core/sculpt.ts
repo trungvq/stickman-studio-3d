@@ -511,6 +511,17 @@ export const SCULPT_STYLES: Record<SculptStyle, SculptStyleDef> = {
     spikes: [],
     cards: ["layered", 0.35, 0.3, 30],
   },
+  centerBob: {
+    // Bob ngôi giữa: vỏ mỏng mái rẽ đều hai bên ngôi, phủ bởi lọn nướng từ lưới mẫu dựng khối (mái nhọn rẽ hai bên, hai
+    // mảng mái dài ôm má, gáy nhiều lớp so le). docs/12-trang-phuc-3d.md#bob-ngôi-giữa
+    spikes: [],
+    fringe: "split",
+    reach: 68,
+    partRound: 12,
+    rim: 0.25,
+    ease: 0.35,
+    cards: ["centerBob", 0.2, 0.6, 0],
+  },
 };
 
 const FEMALE = {
@@ -645,6 +656,22 @@ export const SCULPT_PRESETS = {
   curtainBob: {
     label: "Bob mái rèm",
     sculpt: { style: "curtainBob", front: 46, part: 6, fringe: 14, volume: 0.05 },
+  },
+  centerBob: {
+    label: "Bob ngôi giữa",
+    sculpt: {
+      style: "centerBob",
+      front: 46,
+      ear: 0,
+      part: 0,
+      fringe: 14,
+      volume: 0.05,
+      wisps: 5,
+      wispAt: 66,
+      wispLength: 1,
+      wispCurl: 0.1,
+      wispWidth: 0.16,
+    },
   },
   shoulder: {
     label: "Ngang vai, mái lệch",

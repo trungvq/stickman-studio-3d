@@ -190,7 +190,7 @@ người 3D dựng bảy socket `BUILT_SOCKETS` (`torso`, `hem`, `hair`, `crown`
 |---|---|---|
 | `crown` | Đỉnh đầu | [Mũ dựng khối](12-trang-phuc-3d.md#mũ-dựng-khối) (`hat`) |
 | `hair` | Sọ | [Tóc dựng khối](12-trang-phuc-3d.md#tóc-dựng-khối) (`sculpt`) |
-| `headAcc` | Sọ | [Trâm cài búi](12-trang-phuc-3d.md#trâm-cài-búi) (`pin`) và [bông tai](12-trang-phuc-3d.md#bông-tai) (`earrings`), bám sọ |
+| `headAcc` | Sọ | [Trâm cài búi](12-trang-phuc-3d.md#trâm-cài-búi) (`pin`), [bông tai](12-trang-phuc-3d.md#bông-tai) (`earrings`) và [băng đô](12-trang-phuc-3d.md#băng-đô) (`headband`), bám sọ |
 | `faceAcc` | Ngang mắt | [Kính dựng khối](12-trang-phuc-3d.md#kính-dựng-khối) (`glasses`) |
 | `neck` | Khớp cổ | [Khăn vắt vai và kính gài nẹp](12-trang-phuc-3d.md#khăn-vắt-vai-và-kính-gài-nẹp) (`drape`, `shades`), [dây chuyền](12-trang-phuc-3d.md#dây-chuyền) (`necklace`) |
 | `torso` | Thân | [Thân áo dựng khối](12-trang-phuc-3d.md#thân-áo-dựng-khối) (`garment`) |

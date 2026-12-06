@@ -9,9 +9,10 @@ import { glassesMesh } from './glasses';
 import { INK, toThree, type Vec3 } from './khoi';
 import { hullMaterial, npr, personMaterial } from './npr';
 import { sculptMesh, type HairFlow } from './sculpt';
-import { equipCharacter, limbWidths, wornPalette, type CharacterData, type Drape, type Earrings, type Equip, type PieceKey, type Garment, type Glasses, type Hat, type Necklace, type Pin, type Sculpt, type Shades, type Skirt } from './core/schema';
+import { equipCharacter, limbWidths, wornPalette, type CharacterData, type Drape, type Earrings, type Headband, type Equip, type PieceKey, type Garment, type Glasses, type Hat, type Necklace, type Pin, type Sculpt, type Shades, type Skirt } from './core/schema';
 import { hatFit, hatMesh, hatSpec, insideHat, pinMesh, pressHair } from './core/hat';
 import { earringMesh } from './core/jewelry';
+import { headbandMesh } from './core/headband';
 import { BONES3, bones3, CLAD_TAPER, cladHand, cladThigh, roots3, SLEEVE_EASE, sleeveGrow, THIGH_ROOT, vestCut, type ActCharacter, type AimReport, type Bones3 } from './core/act3';
 import { blushLevel, humanEyeBox, chibiShape, lookStep, mouthStep } from './core/face';
 import { wornSkirt } from './core/skirtShape';
@@ -389,7 +390,7 @@ function hangHair(p: Vec3): Vec3 {
  * Tóc dựng khối của rig (`pieces.hair.sculpt` trong JSON nhân vật), lưới hệ sọ đơn vị phóng theo khối đầu. Đầu `human`:
  * vỏ và nét trên vỏ dời theo sọ giữ bề dày (`humanShell`), lọn và búi theo `humanHair`, mặt rủ theo `hangHair`.
  */
-function sculptHair(head: THREE.Object3D, sculpt: Partial<Sculpt>, color: string, human: boolean, hat?: SculptHat, accent?: string, look?: Partial<HairLook>) {
+function sculptHair(head: THREE.Object3D, sculpt: Partial<Sculpt>, color: string, human: boolean, hat?: SculptHat, accent?: string, look?: Partial<HairLook>): Vec3[][] {
   const mesh = sculptMesh(sculpt, { cut: hat?.cut, accent: !!accent });
   if (human || hat?.press) {
     const press = hat?.press ?? ((p: Vec3) => p);
@@ -424,6 +425,7 @@ function sculptHair(head: THREE.Object3D, sculpt: Partial<Sculpt>, color: string
     head.add(g.add(m));
   }
   inkLines(head, mesh.lines, 0.012);
+  return [...mesh.shell, ...mesh.spikes, ...mesh.hang];
 }
 
 /**
@@ -534,6 +536,14 @@ function sculptEarrings(head: THREE.Object3D, earrings: Partial<Earrings>, human
     put(g, e.hang.gem, gem);
     head.add(g);
   }
+}
+
+/** Băng đô (`pieces.headAcc.headband`) vắt qua đỉnh, nằm trên tam giác tóc `hair` (hệ sọ đơn vị, đã uốn theo đầu). docs/12-trang-phuc-3d.md#băng-đô */
+function sculptHeadband(head: THREE.Object3D, band: Partial<Headband>, hair: Vec3[][], human: boolean) {
+  const mesh = new THREE.Mesh(skullGeometry(headbandMesh(band, hair, human)), npr({ color: band.color ?? '#e0607e', stipple: 0.03, stippleScale: 4, soft: 0.7, ink: 0.016 }));
+  mesh.castShadow = true;
+  mesh.userData.headband = true;
+  head.add(new THREE.Group().add(mesh));
 }
 
 const qHead = new THREE.Quaternion(), sHead = new THREE.Vector3(), headDown = new THREE.Vector3();
@@ -676,6 +686,8 @@ export interface StickmanOptions {
   pinBead?: string;
   /** `pieces.headAcc.earrings`: bông tai hai bên, màu ở chính `earrings` */
   earrings?: Partial<Earrings>;
+  /** `pieces.headAcc.headband`: băng đô, màu ở chính `headband` */
+  headband?: Partial<Headband>;
   /** `pieces.neck.drape`: khăn vắt vai, màu `drapeColor` (bỏ trống là màu áo); `pieces.neck.shades`: kính gài nẹp */
   drape?: Partial<Drape>;
   drapeColor?: string;
@@ -869,7 +881,8 @@ function stickmanBuild(o: StickmanOptions): Figure {
     head.add(g);
   }
   const hat = o.hat ? sculptHat(head, o.hat, hair, o.hatColor ?? color, human) : undefined;
-  if (hair) sculptHair(head, hair, hairColor, human, hat, o.hairAccent, o.hairLook);
+  const hairTris = hair ? sculptHair(head, hair, hairColor, human, hat, o.hairAccent, o.hairLook) : [];
+  if (o.headband) sculptHeadband(head, o.headband, hairTris, human);
   if (o.pin) sculptPin(head, o.pin, hair, human, o.pinColor ?? '#3a2a22', o.pinBead ?? o.pinColor ?? '#3a2a22');
   if (o.earrings) sculptEarrings(head, o.earrings, human);
   if (human) {
@@ -1319,7 +1332,7 @@ export interface CharacterJson {
     hem?: { src?: string; skirt?: Partial<Skirt>; color?: string };
     hair?: { sculpt?: Partial<Sculpt>; color?: string; accent?: string } & Partial<HairLook>;
     crown?: { src: string; hat?: Partial<Hat>; color?: string };
-    headAcc?: { src: string; pin?: Partial<Pin>; earrings?: Partial<Earrings>; color?: string; accent?: string };
+    headAcc?: { src: string; pin?: Partial<Pin>; earrings?: Partial<Earrings>; headband?: Partial<Headband>; color?: string; accent?: string };
     faceAcc?: { src: string; glasses?: Partial<Glasses>; color?: string };
     neck?: { src?: string; drape?: Partial<Drape>; shades?: Partial<Shades>; necklace?: Partial<Necklace>; color?: string };
   };
@@ -1336,8 +1349,8 @@ export function characterOptions(json: CharacterJson, opts: Partial<StickmanOpti
     sleeveWidth: pal.sleeveWidth, trouserWidth: pal.trouserWidth, limbCurve: pal.limbCurve, faceShape: json.face, itemSpecs: json.items,
     glasses: pc.faceAcc?.src === 'sculpt' && pc.faceAcc.glasses, glassesColor: pc.faceAcc?.color,
     ...(pc.crown?.src === 'sculpt' && { hat: pc.crown.hat ?? {}, hatColor: pc.crown.color }),
-    // `headAcc` dựng khối chỉ có bông tai thì không cắm trâm mặc định
-    ...(pc.headAcc?.src === 'sculpt' && { pin: pc.headAcc.pin ?? (pc.headAcc.earrings ? undefined : {}), earrings: pc.headAcc.earrings, pinColor: pc.headAcc.color, pinBead: pc.headAcc.accent }),
+    // `headAcc` dựng khối chỉ có bông tai, băng đô thì không cắm trâm mặc định
+    ...(pc.headAcc?.src === 'sculpt' && { pin: pc.headAcc.pin ?? (pc.headAcc.earrings || pc.headAcc.headband ? undefined : {}), earrings: pc.headAcc.earrings, headband: pc.headAcc.headband, pinColor: pc.headAcc.color, pinBead: pc.headAcc.accent }),
     ...(pc.neck?.src === 'sculpt' && { drape: pc.neck.drape, shades: pc.neck.shades, necklace: pc.neck.necklace, drapeColor: pc.neck.color }),
     clad: pal.clad, sleeveColor: pal.sleeve, trouserColor: pal.trouser, shoeColor: pal.shoe, shoeStyle: pal.shoeStyle, soleColor: pal.sole, sleeveLength: pal.sleeveLength, sleeveFlare: pal.sleeveFlare, bicep: pal.bicep,
     trouserLength: pal.trouserLength, headForm: json.head?.form, headJaw: json.head?.jaw, headFace: json.head?.face, headNose: json.head?.nose, headHeads: json.head?.heads, headAspect: json.head?.aspect, ...opts,
