@@ -18,6 +18,7 @@ export * from "./drape";
 export * from "./hat";
 export * from "./jewelry";
 export * from "./headband";
+export * from "./clip";
 export * from "./handLibrary";
 export * from "./handMesh";
 export * from "./humanHead";

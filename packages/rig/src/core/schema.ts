@@ -318,6 +318,99 @@ export const HeadbandSchema = z.object({
   at: z.number().min(-60).max(60).default(-20),
 });
 
+/** Mốc thân của đồ giắt, kẹp trên áo (`pieces.torsoAcc.clips[].at`). docs/12-trang-phuc-3d.md#đồ-giắt-trên-áo */
+export const CLIP_MOUNTS = ["obi", "apron", "belt", "chest", "flap"] as const;
+
+/** Ăng-ten trên đỉnh đồ giắt: que cao su đầu tròn. docs/12-trang-phuc-3d.md#đồ-giắt-trên-áo */
+export const ClipAntennaSchema = z.object({
+  /** Lệch khỏi giữa đỉnh bấy nhiêu px về `+x` (bên trái người mặc) */
+  x: z.number().default(-3.6),
+  /** Cao khỏi đỉnh bấy nhiêu px */
+  height: z.number().positive().default(7),
+  radius: z.number().positive().default(1.3),
+  color: z.string().default("#332721"),
+});
+
+/** Đèn trên mặt trước đồ giắt: chấm tròn nổi. docs/12-trang-phuc-3d.md#đồ-giắt-trên-áo */
+export const ClipLightSchema = z.object({
+  /** Lệch khỏi giữa bấy nhiêu px về `+x` */
+  x: z.number().default(0),
+  /** Tâm đèn cách đỉnh bấy nhiêu px */
+  down: z.number().default(3.6),
+  /** Đường kính, px */
+  size: z.number().positive().default(2.3),
+  color: z.string().default("#837765"),
+  /** Tự sáng: không nhận bóng, không đổ bóng (đèn đang bật) */
+  glow: z.boolean().default(false),
+});
+
+/** Mic kẹp ở cuối dây. docs/12-trang-phuc-3d.md#đồ-giắt-trên-áo */
+export const ClipMicSchema = z.object({
+  /** Dài dọc thân mic, px */
+  size: z.number().positive().default(4.6),
+  width: z.number().positive().default(2.8),
+  color: z.string().default("#332721"),
+});
+
+/** Dây xoắn từ đỉnh đồ giắt lên mic kẹp ở mép cổ áo cùng bên. docs/12-trang-phuc-3d.md#đồ-giắt-trên-áo */
+export const ClipCordSchema = z.object({
+  /** Chân dây lệch khỏi giữa đỉnh bấy nhiêu px về `+x` */
+  x: z.number().default(3.4),
+  /** Mic thấp hơn đỉnh viền cổ bấy nhiêu px dọc mép cổ áo, nhân `rig.height` */
+  drop: z.number().default(30),
+  /** Mic lệch khỏi mép cổ áo bấy nhiêu px ra phía vai */
+  out: z.number().default(0),
+  /** Bề dày dây, px */
+  width: z.number().positive().default(1.5),
+  /** Dây xoắn lò xo; `false` là ống trơn */
+  coil: z.boolean().default(true),
+  color: z.string().default("#332721"),
+  mic: ClipMicSchema.prefault({}),
+});
+
+/** Bao đựng bọc phần dưới mốc của đồ giắt (bao nylon đeo thắt lưng). docs/12-trang-phuc-3d.md#đồ-giắt-trên-áo */
+export const ClipPouchSchema = z.object({
+  color: z.string().default("#2F2A2C"),
+  /** Màu viền miệng bao; bỏ trống là màu bao */
+  rim: z.string().optional(),
+  /** Bao rộng hơn thân đồ bấy nhiêu px mỗi phía */
+  grow: z.number().min(0).default(1.2),
+});
+
+/**
+ * Đồ giắt, kẹp trên áo của người 3D (`pieces.torsoAcc.clips[]`): khối hộp bo góc có bề dày (bộ đàm, camera đeo ngực, huy
+ * hiệu, bút cài, thẻ) đặt theo mốc thân, chồng lên thân áo đang mặc. Khối hộp số đo cỡ thật, px (250 px = 1 m).
+ * docs/12-trang-phuc-3d.md#đồ-giắt-trên-áo
+ */
+export const ClipSchema = z.object({
+  /**
+   * Mốc thân: `obi` mép trên đai (áo `wrap` có `obi`), `apron` mép trên dây cạp tạp dề, `belt` cạp quần (cạp váy), `chest`
+   * ngang ngực, `flap` mép vạt áo khoác mở ngang cạp quần. Áo không có đai, tạp dề thì `obi`, `apron` về `belt`
+   */
+  at: z.enum(CLIP_MOUNTS).default("obi"),
+  /** Tâm lệch khỏi giữa thân bấy nhiêu px về `+x` (bên trái người mặc); `flap` đo từ mép vạt ra ngoài, dấu chọn vạt */
+  x: z.number().default(12),
+  /** Mốc dời lên bấy nhiêu px, nhân `rig.height` */
+  y: z.number().default(0),
+  /** Phần thân dưới mốc, px: đai, dây cạp che (ép sau mặt ngoài của nó), bao bọc; mốc khác thì lộ */
+  sink: z.number().min(0).default(15),
+  /** Mặt lưng nổi khỏi mặt áo bấy nhiêu px */
+  lift: z.number().default(0.4),
+  /** Nghiêng trong mặt áo bấy nhiêu độ, dương là đỉnh ngả về `+x` */
+  tilt: z.number().default(0),
+  /** Bề ngang, cao, dày của thân, px */
+  width: z.number().positive().default(13.75),
+  height: z.number().positive().default(22.5),
+  depth: z.number().positive().default(6.25),
+  /** Bán kính bo bốn góc nhìn từ trước, px */
+  round: z.number().min(0).default(3),
+  color: z.string().default("#473B43"),
+  antenna: ClipAntennaSchema.optional(),
+  light: ClipLightSchema.optional(),
+  cord: ClipCordSchema.optional(),
+  pouch: ClipPouchSchema.optional(),
+});
+
 /**
  * Thân áo dựng khối: áo là các đặc điểm trên một khối thân lồi, chiếu theo góc nhìn. Số đo bằng
  * px; trường bỏ trống lấy số của kiểu ở `GARMENT_STYLES`. docs/12-trang-phuc-3d.md#thân-áo-dựng-khối
@@ -838,6 +931,7 @@ const PIECE_KEY_NAMES = [
   "headAcc",
   "faceAcc",
   "hem",
+  "torsoAcc",
   "handRight",
   "handLeft",
 ] as const;
@@ -856,6 +950,7 @@ export const SocketPieceSchema = piece.extend({
   shades: ShadesSchema.optional(),
   necklace: NecklaceSchema.optional(),
   earrings: EarringsSchema.optional(),
+  clips: z.array(ClipSchema).optional(),
   garment: GarmentSchema.optional(),
   palette: PiecePaletteSchema.optional(),
   skirt: SkirtSchema.optional(),
@@ -1073,6 +1168,16 @@ export const CharacterSchema = z.object({
           skirt: SkirtSchema.optional(),
         })
         .prefault({}),
+      /**
+       * Đồ giắt, kẹp trên áo, chồng lên thân áo đang mặc (đổi `torso` không mất); `sculpt` là đồ giắt dựng khối (`clips`) của
+       * người 3D: bộ đàm, camera đeo ngực, huy hiệu
+       */
+      torsoAcc: piece
+        .extend({
+          src: z.enum(["none", "sculpt"]).default("none"),
+          clips: z.array(ClipSchema).optional(),
+        })
+        .prefault({}),
       handRight: piece.prefault({}),
       handLeft: piece.prefault({}),
     })
@@ -1098,6 +1203,7 @@ export type Shades = z.infer<typeof ShadesSchema>;
 export type Necklace = z.infer<typeof NecklaceSchema>;
 export type Earrings = z.infer<typeof EarringsSchema>;
 export type Headband = z.infer<typeof HeadbandSchema>;
+export type Clip = z.infer<typeof ClipSchema>;
 export type Garment = z.infer<typeof GarmentSchema>;
 export type Wrap = z.infer<typeof WrapSchema>;
 export type Open = z.infer<typeof OpenSchema>;

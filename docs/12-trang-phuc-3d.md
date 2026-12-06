@@ -1897,6 +1897,69 @@ trên mặt khối, nên yếm cong theo thân, gập theo đùi khi ngồi, khu
 "hem": { "src": "sculpt", "color": "#3A3230", "skirt": { "style": "apron", "rise": 18, "length": 140 } }
 ```
 
+## Đồ giắt trên áo
+
+`pieces.torsoAcc.clips` với `src: "sculpt"` là đồ giắt, kẹp trên áo của **người 3D**: mỗi mục một khối hộp bo góc có bề
+dày (bộ đàm, camera đeo ngực, huy hiệu, bút cài, thẻ), đặt theo mốc thân và chồng lên thân áo đang mặc. Socket riêng nên
+đổi `torso` không mất đồ giắt, và đeo tháo bằng `equip` không đụng áo:
+
+```json
+"items": {
+  "inkam": { "torsoAcc": { "src": "sculpt", "clips": [{ "at": "obi", "x": 14, "antenna": {}, "light": {},
+    "cord": { "drop": 22, "out": 4 } }] } },
+  "inkam-bat": { "torsoAcc": { "src": "sculpt", "clips": [{ "at": "obi", "x": 14, "antenna": {},
+    "light": { "color": "#F2362A", "glow": true }, "cord": { "drop": 22, "out": 4 } }] } }
+}
+```
+
+`equip: { "torsoAcc": "inkam" }` đeo, `"inkam-bat"` đổi sang máy bật đèn, `null` tháo, `"base"` về đồ ở `pieces`.
+Không khai thì không có. Số đo px cỡ thật (250 px = 1 m), không nhân `rig.height` trừ chỗ ghi.
+
+| Trường | Mặc định | Nghĩa |
+|---|---:|---|
+| `at` | `obi` | Mốc thân, bảng dưới |
+| `x` | 12 | Tâm lệch khỏi giữa thân về `+x` (bên trái người mặc); âm sang bên phải; `flap` đo từ mép vạt ra ngoài, dấu chọn vạt |
+| `y` | 0 | Dời mốc lên, nhân `rig.height` |
+| `sink` | 15 | Phần thân dưới mốc: đai, dây cạp che (ép sau mặt ngoài của nó), bao bọc; mốc khác thì lộ |
+| `lift` | 0.4 | Mặt lưng nổi khỏi mặt áo |
+| `tilt` | 0 | Nghiêng trong mặt áo, độ; dương là đỉnh ngả về `+x` |
+| `width` / `height` / `depth` | 13.75 / 22.5 / 6.25 | Bề ngang, cao, dày của thân |
+| `round` | 3 | Bo bốn góc nhìn từ trước |
+| `color` | `#473B43` | Màu thân |
+| `antenna` | — | Que đầu tròn trên đỉnh: `x` −3.6 (lệch khỏi giữa đỉnh), `height` 7, `radius` 1.3, `color` |
+| `light` | — | Chấm đèn mặt trước: `x` 0, `down` 3.6 (tâm cách đỉnh), `size` 2.3 (đường kính), `color`, `glow` (tự sáng: không nhận, không đổ bóng) |
+| `cord` | — | Dây từ đỉnh lên mic kẹp mép cổ áo cùng bên: `x` 3.4 (chân dây), `drop` 30 (mic thấp hơn đỉnh viền cổ, nhân `rig.height`), `out` 0 (mic lệch ra phía vai khỏi mép cổ), `width` 1.5, `coil` `true` (lò xo; `false` ống trơn), `color`, `mic` { `size` 4.6, `width` 2.8, `color` } |
+| `pouch` | — | Bao bọc phần dưới mốc: `color`, `rim` (màu viền miệng, bỏ trống là màu bao), `grow` 1.2 (rộng hơn thân mỗi phía) |
+
+Phần tuỳ chọn (`antenna`, `light`, `cord`, `pouch`) chỉ dựng khi khai; `{}` là lấy mặc định.
+
+| Mốc `at` | Đường mốc | Áo thiếu thứ ấy |
+|---|---|---|
+| `obi` | Mép trên đai của áo `wrap` có `obi` | Về `belt` |
+| `apron` | Mép trên dây cạp [tạp dề](#tạp-dề) ở `hem` | Về `belt` |
+| `belt` | Cạp váy, quần ở `hem` (`rise`); không có thì `22 · rig.height` trên hông (`CLIP_BELT`) | — |
+| `chest` | `0.15` quãng từ vành vai xuống hông (`CLIP_CHEST`), quanh chỗ [thẻ tên](#thẻ-tên) mặc định | — |
+| `flap` | Ngang `belt`, `x` tính từ mép vạt: ngoài dải cổ của [áo khoác vạt mở](#áo-khoác-vạt-mở) (`wrap.open`), nửa khe `open` của [áo khoác phanh vạt](#áo-khoác-phanh-vạt) | Áo kín: `x` tính từ giữa thân như `belt` |
+
+- **Khung theo mặt áo**: thân hộp áp lưng vào mặt áo (hay mặt ngoài đai, dây cạp) ở chỗ đặt, đỉnh hướng lên theo dây
+  cung mặt áo, nên đi theo thân khi cúi, xoay và khớp mọi cỡ người. Chỗ áo nhô quá mặt lưng (ngực nở, bụng phệ) thì đẩy
+  hộp ra cho khỏi lún.
+- **Giắt trong đai, dây cạp** (`obi`, `apron`): hộp đứng thẳng theo pháp tuyến mặt ngoài của đai, mặt trước của phần dưới
+  mốc ép lùi sau mặt ngoài đai, nên nhìn trước, nghiêng hay từ trên cao chỉ thấy phần nhô trên mép; lưng hộp được lún
+  vào thân tối đa `0.4 · depth` để mặt trước không gồ quá mặt đai.
+- **Dây luồn dưới thẻ tên**: áo có `badge` thì quãng dây nằm sau thẻ lún dần dưới mặt thẻ, thẻ không bị dây đè.
+- **Mic** đặt ở mép ngoài dải cổ áo `wrap` (vạt trên phía `+x`, hay mép vạt bên ấy của áo mở) thấp hơn đỉnh viền cổ
+  `drop · rig.height`; áo không phải `wrap` thì sát viền cổ.
+- Mọi khối có viền mực mảnh và `userData.clip`; đèn `glow` là `MeshBasicMaterial`. Bản 2D `side` không vẽ đồ giắt.
+- `clipSolids` ra tam giác ở hệ thân (px, gốc hông, `y` xuống, `z` ra trước ngực).
+
+Bao nylon đeo trên vạt áo khoác mở:
+
+```json
+"torsoAcc": { "src": "sculpt", "clips": [{ "at": "flap", "x": 7, "y": -2, "antenna": { "x": 3.6 },
+  "cord": { "x": -3.4, "drop": 31, "out": -1 }, "pouch": { "rim": "#4A4245", "grow": 0.8 } }] }
+```
+
 ## Quần và váy
 
 Người 3D tô quần, tay áo bằng `palette.clad`: `trouserLength` / `sleeveLength` là phần chi phủ màu

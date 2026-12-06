@@ -6,10 +6,13 @@ import {
   COLLAR_INK, COLLAR_LEAN, COLLAR_LINE, curve, TRIM, GARMENT_STYLES, frontSide, garmentOf, humanNeckMin, INNER_COLLAR, NAPE, innerCollarOn, innerCollarShape, innerNeckOf, lerp, lerpAt, lipOf, neckRing, openBreak, profile, RIB_FRONT, SHIRT_COLLAR, spline,
   type Collar, type MarkFill, type P2, type Rig, type SP, type Surface,
 } from './core/torso';
-import { WrapSchema, type Drape, type Necklace, type Shades } from './core/schema';
+import { WrapSchema, type Clip, type Drape, type Necklace, type Shades } from './core/schema';
+import { CLIP_BELT, clipSolids, type ClipBody } from './core/clip';
+import { apronBandLift } from './core/hem';
+import { APRON_LIFT } from './core/constants';
 import { drapeSolid, shadesSolids } from './core/drape';
 import { necklaceSolids } from './core/jewelry';
-import { wrapParts, type WrapBody } from './core/wrap';
+import { obiFront, WRAP_LIFT, wrapEdge, wrapParts, type WrapBody } from './core/wrap';
 import { openParts } from './core/open';
 import { printParts, type PrintPart } from './core/print';
 import { bibCovers } from './core/bib';
@@ -47,7 +50,7 @@ export interface TorsoMesh {
    * Khối kín (đai, dây buộc, khoá, nút đai): tam giác quấn ra ngoài trong hệ thân `y` xuống. Có `ink` là đồ nhỏ (trang sức):
    * vỏ viền dày bấy nhiêu px, không nét hậu kỳ (`userData.noEdge`)
    */
-  solids: { pts: Vec3[]; tris: number[]; color: MarkFill; ink?: number }[];
+  solids: { pts: Vec3[]; tris: number[]; color: MarkFill; ink?: number; clip?: true; glow?: true }[];
   /** Hình in bám mặt khối (chữ trên dải cổ, hình in, mặt thẻ tên): lưới cột × hàng và nội dung vẽ lên texture */
   prints: PrintPart[];
 }
@@ -99,6 +102,12 @@ export interface NeckWear { drape?: Partial<Drape>; shades?: Partial<Shades>; ne
 const NECK_SKIN = { lift: 0.3, rows: 6 } as const;
 const lerp3 = (p: Vec3, q: Vec3, t: number): Vec3 => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
 
+/**
+ * Đồ giắt trên áo (`pieces.torsoAcc.clips`) và cạp đang mặc dưới thân áo: cạp váy cao hơn hông `rise` px (nhân
+ * `rig.height`), tạp dề thì dây cạp cao `band` px, tấm nửa rộng `width`
+ */
+export interface TorsoWear { clips: Partial<Clip>[]; waist?: { rise: number; apron?: { band: number; width: number } } }
+
 /** Nách khoét gilê nổi khỏi mặt khối bấy nhiêu px, dưới mọi mảng áo (`PANEL_LIFT`) */
 const ARMHOLE_LIFT = 0.1;
 /** Đáy nách gilê, lần bán kính nắp vai dưới tâm gốc vai: như `VEST.depth` của lõi */
@@ -108,7 +117,7 @@ const ARMHOLE_DEPTH = VEST.depth;
  * `arm` có là người `clad`: vát vai `cladSlope`, sườn áo lùi theo `cladProfile`. `neck`: khăn vắt vai, kính gài nẹp
  * (`pieces.neck`), khối kín đè lên thân và nắp vai. `armhole`: màu tay áo của gilê (`arm.vest`), tô nách khoét (`armholeAt`)
  */
-export function torsoMesh(raw: Partial<Garment> | undefined, rig: Rig, arm?: ArmRoom, neck?: NeckWear, human?: number, armhole?: string): TorsoMesh {
+export function torsoMesh(raw: Partial<Garment> | undefined, rig: Rig, arm?: ArmRoom, neck?: NeckWear, human?: number, armhole?: string, wear?: TorsoWear): TorsoMesh {
   const g0 = garmentOf(raw, !!arm, rig);
   const def = GARMENT_STYLES[g0.style];
   const pr = profile(g0, rig, rig.stroke / 2);
@@ -490,6 +499,11 @@ export function torsoMesh(raw: Partial<Garment> | undefined, rig: Rig, arm?: Arm
   }
   if (neck?.shades) out.solids.push(...shadesSolids({ s: surf, raise: (sp, lift) => raise(sp, lift, 0, 0) }, neck.shades));
   if (neck?.necklace) out.solids.push(...necklaceSolids({ s: surf, raise: (sp, lift) => raise(sp, lift, 0, 0) }, neck.necklace));
+  if (wear?.clips.length) {
+    const cb = clipBody(body, def.wrap ? WrapSchema.parse(g.wrap ?? {}) : undefined, wear.waist, aAt, dAt);
+    if (g.badge) cb.tags = [{ x: g.badge.x, y: -g.badge.y * rig.height, w: g.badge.width, h: g.badge.height, lift: g.badge.lift }];
+    for (const c of wear.clips) out.solids.push(...clipSolids(cb, c));
+  }
 
   /**
    * Cổ bẻ trên miệng cổ của `s`. `hang`: lá cổ nửa sau không trải xuống thân mà rủ dọc chân cổ, mép dừng cao hơn viền cổ
@@ -622,3 +636,61 @@ function popUp(down: Vec3[], n: Vec3, phi: number, w: number): Vec3[] {
 }
 
 /** Váy dựng khối (`SkirtSchema` của rig): nón cụt tiết diện ellipse treo ở hông */
+
+/**
+ * Mốc thân cho đồ giắt (`clipSolids`) trên khối thân `b`: đai, dây cạp tạp dề, cạp, mép vạt áo khoác mở, dải cổ và lớp
+ * dải cổ nổi của áo `wrap`. `aAt`, `dAt`: nửa rộng, nửa sâu sau của khối như dây cạp tạp dề đo (`apronTie`)
+ */
+function clipBody(b: WrapBody, w: ReturnType<typeof WrapSchema.parse> | undefined, waist: TorsoWear['waist'], aAt: (y: number) => number, dAt: (y: number) => number): ClipBody {
+  const { s } = b, h = b.height;
+  const belt = -(waist?.rise ?? CLIP_BELT) * h;
+  let apron: ClipBody['apron'];
+  if (waist?.apron) {
+    const { band, width } = waist.apron;
+    const [aW, dW] = [aAt(belt) + 0.5, dAt(belt) + 0.5];
+    const W = Math.min(width, 0.97 * (aW + APRON_LIFT));
+    // mặt trong của dây cạp, chỗ tấm tạp dề buông xuống: góc quanh thân dò lại một lần theo độ nổi
+    const front = (x: number) => {
+      let p = Math.asin(Math.max(-1, Math.min(1, x / aW)));
+      p = Math.asin(Math.max(-1, Math.min(1, x / (aW + apronBandLift(aW, W, p)))));
+      return (dW + apronBandLift(aW, W, p)) * Math.cos(p);
+    };
+    apron = { top: belt - band / 2, front, round: 0 };
+  }
+  const smooth = (e0: number, e1: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  };
+  /** Dải rộng `width` từ mép `edge` (hình phẳng) về phía `+x`: nổi `WRAP_LIFT[0]` trong dải, mép vát một px */
+  const strip = (x: number, y: number, edge: (y: number) => number, width: number) => {
+    const slope = edge(y + 0.5) - edge(y - 0.5);
+    const d = x - edge(y), wd = width * Math.hypot(1, slope);
+    return WRAP_LIFT[0] * smooth(-1, 0, d) * (1 - smooth(wd, wd + 1, d));
+  };
+  if (w?.open) {
+    const E = wrapEdge(s, -w.open.gap / 2);
+    return {
+      s, raise: b.raise, height: h, apron, belt,
+      flap: (y) => E.x(y) + w.band,
+      collar: (y) => E.x(y) + w.band,
+      layer: (x, y) => (y < E.top ? 0 : Math.max(strip(x, y, E.x, w.band), strip(-x, y, E.x, w.band))),
+      ...(w.obi && { obi: obiFront(b, w.obi) }),
+    };
+  }
+  if (w) {
+    const e = wrapEdge(s, w.overlap), width = w.under + w.band;
+    return {
+      s, raise: b.raise, height: h, apron, belt,
+      collar: (y) => e.x(y) + width,
+      // vạt dưới chỉ lộ dải cổ trên chỗ giao
+      layer: (x, y) => (y < e.top ? 0 : Math.max(strip(x, y, e.x, width), y < e.cross ? strip(-x, y, e.x, width) : 0)),
+      ...(w.obi && { obi: obiFront(b, w.obi) }),
+    };
+  }
+  return {
+    s, raise: b.raise, height: h, apron, belt,
+    ...(s.g.open && { flap: () => s.g.open! / 2 }),
+    collar: () => s.g.neck + 1,
+    layer: () => 0,
+  };
+}

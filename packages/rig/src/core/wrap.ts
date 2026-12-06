@@ -1,5 +1,5 @@
 import { D } from "./constants";
-import type { Open, Wrap } from "./schema";
+import type { Obi, Open, Wrap } from "./schema";
 import {
   COLLAR_INK,
   COLLAR_LINE,
@@ -491,14 +491,7 @@ export function wrapParts(b: WrapBody, w: Wrap): WrapParts {
   const o = w.obi;
   if (!o) return out;
   const h = b.height;
-  const yc = -o.y * h;
-  const half = (o.width * h) / 2;
-  const [y0, y1] = [yc - half, yc + half];
-  const ahead = b.front ?? b.depth;
-  const rows: [number, number, number, number][] = [];
-  for (let y = y0; y <= Math.min(y1, s.yH); y += 1) rows.push([y, s.a(y), ahead(y), b.depth(y)]);
-  /** Nửa rộng, nửa sâu trước, nửa sâu sau của đai ở `y`: trụ ở chỗ rộng nhất, thân bụng phệ thì bao lồi của thân */
-  const size = taut(rows, b.belly);
+  const { yc, half, y0, y1, size } = obiBand(b, o);
   const ring = (u: number, off: number, y: number): Vec3 => {
     const [A, F, B] = size(y);
     const c = Math.cos(u * D);
@@ -523,7 +516,7 @@ export function wrapParts(b: WrapBody, w: Wrap): WrapParts {
   };
   const obiColor = (o.color ?? "accent") as MarkFill;
   const L = o.lift;
-  const rc = Math.min(L * 0.6, half * 0.5);
+  const rc = obiRound(L, half);
   torus(roundRect((L - 2) / 2, yc, (L + 2) / 2, half, rc, 4), obiColor);
   const rC = o.cord / 2;
   if (rC > 0)
@@ -587,6 +580,40 @@ export function wrapParts(b: WrapBody, w: Wrap): WrapParts {
     knot([x0, yc], 0.09 * A, half * 0.8, 3, 0, () => 9, back, -1, 2);
   }
   return out;
+}
+
+/** Bán kính bo bốn góc tiết diện đai nổi `lift` px, nửa bản `half` px */
+const obiRound = (lift: number, half: number) => Math.min(lift * 0.6, half * 0.5);
+
+/**
+ * Đai `o` trên khối thân `b`: tâm, nửa bản, mép trên, mép dưới (hệ thân, `y` xuống) và `size(y)` — nửa rộng, nửa sâu
+ * trước, nửa sâu sau của đai: trụ ở chỗ rộng nhất, thân bụng phệ thì bao lồi của thân
+ */
+function obiBand(b: WrapBody, o: Obi) {
+  const yc = -o.y * b.height;
+  const half = (o.width * b.height) / 2;
+  const [y0, y1] = [yc - half, yc + half];
+  const ahead = b.front ?? b.depth;
+  const rows: [number, number, number, number][] = [];
+  for (let y = y0; y <= Math.min(y1, b.s.yH); y += 1)
+    rows.push([y, b.s.a(y), ahead(y), b.depth(y)]);
+  return { yc, half, y0, y1, size: taut(rows, b.belly) };
+}
+
+/**
+ * Mép trên của đai `o` (`y`, hệ thân) và nửa sâu mặt ngoài phía trước của đai ở `x`, `y`: đồ giắt mép đai ép phần chìm
+ * về sau mặt này. docs/12-trang-phuc-3d.md#đồ-giắt-trên-áo
+ */
+export function obiFront(b: WrapBody, o: Obi) {
+  const { y0, half, size } = obiBand(b, o);
+  return {
+    top: y0,
+    round: obiRound(o.lift, half),
+    front: (x: number, y: number) => {
+      const [A, F] = size(y);
+      return (F + o.lift) * Math.sqrt(Math.max(0, 1 - (x / (A + o.lift)) ** 2));
+    },
+  };
 }
 
 /**

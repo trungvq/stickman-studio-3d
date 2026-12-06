@@ -1,4 +1,4 @@
-import { APRON_KNEEL, D, HEM_HANG } from "./constants";
+import { APRON_BAND, APRON_KNEEL, APRON_LIFT, D, HEM_HANG } from "./constants";
 import {
   ApronSchema,
   WrapHemSchema,
@@ -22,6 +22,22 @@ export const matchWrap = <S extends Skirt>(g: S, garment: Partial<Garment> | und
     : g;
 /** Bộ số tạp dề đã đủ */
 export const apronOf = (g: Pick<Skirt, "apron">) => ApronSchema.parse(g.apron ?? {});
+
+/**
+ * Dây cạp tạp dề nằm cách vành eo (nửa rộng `aW`) bấy nhiêu px ở góc `p` radian quanh thân (`0` trước bụng): chỗ tấm che
+ * (|x| ≤ `W`) nổi qua mép trên tấm (`APRON_LIFT`), ra tới mép tấm thì hạ về sát thân `APRON_BAND[0]`
+ */
+export function apronBandLift(aW: number, W: number, p: number) {
+  const smooth = (e0: number, e1: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  };
+  const gap = APRON_BAND[0];
+  const x = Math.abs(aW * Math.sin(p));
+  const cover =
+    Math.cos(p) > 0 ? (1 - smooth(W - 1, W + 3, x)) * smooth(-0.05, 0.2, Math.cos(p)) : 0;
+  return gap + cover * (APRON_LIFT + gap);
+}
 
 /** Kiểu treo ở hông (`wrap`, `apron`): người 3D dựng trong hệ hông, không nghiêng theo thân */
 export const hangsFromHip = (g: Pick<Skirt, "style"> | undefined) =>

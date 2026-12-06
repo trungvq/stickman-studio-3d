@@ -9,14 +9,14 @@ import { glassesMesh } from './glasses';
 import { INK, toThree, type Vec3 } from './khoi';
 import { hullMaterial, npr, personMaterial } from './npr';
 import { sculptMesh, type HairFlow } from './sculpt';
-import { equipCharacter, limbWidths, wornPalette, type CharacterData, type Drape, type Earrings, type Headband, type Equip, type PieceKey, type Garment, type Glasses, type Hat, type Necklace, type Pin, type Sculpt, type Shades, type Skirt } from './core/schema';
+import { equipCharacter, limbWidths, wornPalette, type CharacterData, type Drape, type Earrings, type Headband, type Equip, type PieceKey, type Garment, type Glasses, type Hat, type Necklace, type Clip, type Pin, type Sculpt, type Shades, type Skirt } from './core/schema';
 import { hatFit, hatMesh, hatSpec, insideHat, pinMesh, pressHair } from './core/hat';
 import { earringMesh } from './core/jewelry';
 import { headbandMesh } from './core/headband';
 import { BONES3, bones3, CLAD_TAPER, cladHand, cladThigh, roots3, SLEEVE_EASE, sleeveGrow, THIGH_ROOT, vestCut, type ActCharacter, type AimReport, type Bones3 } from './core/act3';
 import { blushLevel, humanEyeBox, chibiShape, lookStep, mouthStep } from './core/face';
 import { wornSkirt } from './core/skirtShape';
-import { hangsFromHip, matchWrap } from './core/hem';
+import { apronOf, hangsFromHip, matchWrap } from './core/hem';
 import { GARMENT_STYLES, garmentOf, humanNeckWidth, NECK_BEND, opensFront } from './core/torso';
 import { greyWeight, hairLook, setBluntSideburn, type HairLook } from './core/sculpt';
 import { FACE_R, HUMAN_HEAD, humanHair, humanShell, humanSkull, setHeadShape, SKULL3 } from './core/humanHead';
@@ -694,6 +694,8 @@ export interface StickmanOptions {
   shades?: Partial<Shades>;
   /** `pieces.neck.necklace`: dây chuyền, màu ở chính `necklace` */
   necklace?: Partial<Necklace>;
+  /** `pieces.torsoAcc.clips`: đồ giắt trên áo, chồng lên thân áo đang mặc */
+  clips?: Partial<Clip>[];
   /** `pieces.faceAcc.glasses`; `true` là kính tròn mặc định */
   glasses?: boolean | Partial<Glasses>;
   /** `pieces.faceAcc.color`, bỏ trống là màu áo */
@@ -807,7 +809,7 @@ function stickmanBuild(o: StickmanOptions): Figure {
   const bodyLook = garment?.fabric && fabricLook(garment.fabric, color);
   const cloth = vest ? clothMaterial(LIMB_SIL, false, bodyLook) : undefined;
   const lap = seated ? (dressed ? { seat: Math.min(-dressed.rise * rig.height, seatAt) } : { seat: seatAt, fold: { top: -(thighTop + 1), dir: [-0.1, 1] as [number, number] }, open: opensFront(garment) }) : undefined;
-  const body = sculptTorso(spine, { garment, rig, color, accent, skin, trouser: dressed ? skirtColor : trouserColor, ink: INK, arm: at.room, lap, ...((o.drape || o.shades || o.necklace) && { neck: { drape: o.drape, shades: o.shades, necklace: o.necklace, color: o.drapeColor ?? color } }), ...(clad && { sil: LIMB_SIL }), ...(dressed && { tuck: -dressed.rise * rig.height }), cloth, human: human ? humanNeckWidth(B.headWidth) : undefined, ...(vest && { armhole: sleeveColor }) });
+  const body = sculptTorso(spine, { garment, rig, color, accent, skin, trouser: dressed ? skirtColor : trouserColor, ink: INK, arm: at.room, lap, ...((o.drape || o.shades || o.necklace) && { neck: { drape: o.drape, shades: o.shades, necklace: o.necklace, color: o.drapeColor ?? color } }), ...(o.clips?.length && { wear: { clips: o.clips, ...(skirt && { waist: { rise: skirt.rise, ...(skirt.style === 'apron' && { apron: apronOf(skirt) }) } }) } }), ...(clad && { sil: LIMB_SIL }), ...(dressed && { tuck: -dressed.rise * rig.height }), cloth, human: human ? humanNeckWidth(B.headWidth) : undefined, ...(vest && { armhole: sleeveColor }) });
   // khối thân áo là mảnh đầu tiên: `collide` lấy hộp thân từ nó
   spine.children[0].userData.torso = true;
   spine.children[0].userData.inkGap = Math.max(...body.depth) / 100;
@@ -1335,6 +1337,7 @@ export interface CharacterJson {
     headAcc?: { src: string; pin?: Partial<Pin>; earrings?: Partial<Earrings>; headband?: Partial<Headband>; color?: string; accent?: string };
     faceAcc?: { src: string; glasses?: Partial<Glasses>; color?: string };
     neck?: { src?: string; drape?: Partial<Drape>; shades?: Partial<Shades>; necklace?: Partial<Necklace>; color?: string };
+    torsoAcc?: { src?: string; clips?: Partial<Clip>[] };
   };
   /** Vật gọi tên: socket → cấu hình; `opts.items` cấp hàm dựng 3D theo cùng tên */
   items?: Gear['specs'];
@@ -1352,6 +1355,7 @@ export function characterOptions(json: CharacterJson, opts: Partial<StickmanOpti
     // `headAcc` dựng khối chỉ có bông tai, băng đô thì không cắm trâm mặc định
     ...(pc.headAcc?.src === 'sculpt' && { pin: pc.headAcc.pin ?? (pc.headAcc.earrings || pc.headAcc.headband ? undefined : {}), earrings: pc.headAcc.earrings, headband: pc.headAcc.headband, pinColor: pc.headAcc.color, pinBead: pc.headAcc.accent }),
     ...(pc.neck?.src === 'sculpt' && { drape: pc.neck.drape, shades: pc.neck.shades, necklace: pc.neck.necklace, drapeColor: pc.neck.color }),
+    ...(pc.torsoAcc?.src === 'sculpt' && { clips: pc.torsoAcc.clips }),
     clad: pal.clad, sleeveColor: pal.sleeve, trouserColor: pal.trouser, shoeColor: pal.shoe, shoeStyle: pal.shoeStyle, soleColor: pal.sole, sleeveLength: pal.sleeveLength, sleeveFlare: pal.sleeveFlare, bicep: pal.bicep,
     trouserLength: pal.trouserLength, headForm: json.head?.form, headJaw: json.head?.jaw, headFace: json.head?.face, headNose: json.head?.nose, headHeads: json.head?.heads, headAspect: json.head?.aspect, ...opts,
   };
@@ -1361,7 +1365,7 @@ export function characterOptions(json: CharacterJson, opts: Partial<StickmanOpti
 export const fromCharacter = (json: CharacterJson, opts: Partial<StickmanOptions> = {}): Figure => stickman(characterOptions(json, opts));
 
 /** Socket mà người 3D dựng hình từ đó (`characterOptions`): đổi vật ở đây là phải dựng lại người */
-export const BUILT_SOCKETS = ['torso', 'hem', 'hair', 'crown', 'headAcc', 'faceAcc', 'neck'] as const satisfies readonly PieceKey[];
+export const BUILT_SOCKETS = ['torso', 'hem', 'hair', 'crown', 'headAcc', 'faceAcc', 'neck', 'torsoAcc'] as const satisfies readonly PieceKey[];
 
 /**
  * Người 3D của một vai theo đồ đang mặc (`items`, `equip`; docs/01-rig.md#đồ-thay-được-items-và-equip): `get` mặc `equip`

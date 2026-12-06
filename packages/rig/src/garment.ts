@@ -6,11 +6,11 @@ import { canvasTexture } from './decal';
 import { path2D } from './canvas';
 import { WAKABA, type PrintArt, type PrintPart } from './core/print';
 import { APRON_BAND, APRON_FLOOR, APRON_KNEEL_EASE, APRON_LEG, APRON_LIFT, D, LIMB_CURVE, RIG, SKIRT_EASE, TORSO_DEPTH } from './core/constants';
-import { apronBow, apronOf, drape, drapeAt, drapeFloor, drapeLength, hemHang, hemReach, kneelOn, sectionFront, wrapHemEdge, wrapHemOf } from './core/hem';
+import { apronBandLift, apronBow, apronOf, drape, drapeAt, drapeFloor, drapeLength, hemHang, hemReach, kneelOn, sectionFront, wrapHemEdge, wrapHemOf } from './core/hem';
 import type { Fabric, Garment, Skirt } from './core/schema';
 import { profileAt, skirtCover, skirtFall, skirtSpread, skirtTube } from './core/skirtShape';
 import { BELLY, bellyAt, curve as samples, lapFold, type Lap, type MarkFill } from './core/torso';
-import { torsoMesh, type ArmRoom, type NeckWear, type Rig } from './torso';
+import { torsoMesh, type ArmRoom, type NeckWear, type Rig, type TorsoWear } from './torso';
 
 // Dựng thân áo và váy của rig thành mesh. Rig đo bằng px trong hệ nhóm thân (gốc ở hông, y xuống);
 // ở đây 100 px là 1 đơn vị, y lên.
@@ -362,8 +362,8 @@ function printMesh(p: PrintPart, ink: string) {
  * `human`: người đầu `human`, nửa rộng cổ nhân bấy nhiêu (`humanNeckWidth`): miệng cổ áo nới theo (`torsoMesh`). `trouser`: màu quần
  * (mảng `trouser`) lộ trong khe áo phanh vạt.
  */
-export function sculptTorso(spine: THREE.Object3D, { garment, rig, color, accent, ink, skin, trouser, arm, tuck = Infinity, sil, lap, neck, cloth, human, armhole }: { garment?: Partial<Garment>; rig: Rig; arm?: ArmRoom; tuck?: number; sil?: number; lap?: Lap; neck?: NeckWear; cloth?: THREE.Material; human?: number; armhole?: string } & Palette) {
-  const t = torsoMesh(garment, rig, arm, neck, human, armhole);
+export function sculptTorso(spine: THREE.Object3D, { garment, rig, color, accent, ink, skin, trouser, arm, tuck = Infinity, sil, lap, neck, wear, cloth, human, armhole }: { garment?: Partial<Garment>; rig: Rig; arm?: ArmRoom; tuck?: number; sil?: number; lap?: Lap; neck?: NeckWear; wear?: TorsoWear; cloth?: THREE.Material; human?: number; armhole?: string } & Palette) {
+  const t = torsoMesh(garment, rig, arm, neck, human, armhole, wear);
   const pal = { color, accent, ink, skin, trouser, trim: trimColor(garment, color) };
   // vân vải: thân áo (`garment.fabric`), áo trong (`inner.fabric`), bo dệt gân (`trim`)
   const bodyLook = garment?.fabric && fabricLook(garment.fabric, color);
@@ -522,6 +522,13 @@ export function sculptTorso(spine: THREE.Object3D, { garment, rig, color, accent
     g.setIndex(idx);
     g.computeVertexNormals();
     const c = colorOf(s.color, pal);
+    if (s.glow) {
+      // đèn đang bật (đồ giắt `light.glow`): màu tự sáng, không bóng
+      const gm = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c }));
+      Object.assign(gm.userData, { noShadow: true, noEdge: true, clip: true });
+      add(gm);
+      continue;
+    }
     // khối màu áo cùng vật liệu với thân: chỗ cắm vào thân không có nét
     const same = cloth && !bare && sameColor(c, color);
     if (same) paint(g, c);
@@ -530,9 +537,11 @@ export function sculptTorso(spine: THREE.Object3D, { garment, rig, color, accent
     sm.castShadow = true;
     // đồ nhỏ (trang sức) có vỏ viền mảnh riêng: nét hậu kỳ hai mép lấp kín vật vài điểm ảnh
     if (s.ink !== undefined) sm.userData.noEdge = true;
+    if (s.clip) sm.userData.clip = true;
     add(sm);
     const hl = new THREE.Mesh(g, hullMaterial(s.ink !== undefined ? s.ink * U : 0.02, ink));
     hl.userData.noShadow = true;
+    if (s.clip) hl.userData.clip = true;
     add(hl);
   }
   for (const p of t.prints) if (p.grid.some((col) => col.some(shown))) add(printMesh(p, ink));
@@ -1118,19 +1127,11 @@ export function sculptHipHem(hips: THREE.Object3D, o: Omit<SkirtOptions, 'thighs
  * nên cạnh bản dây sắc, dọc vòng thì mượt.
  */
 function apronBand(aW: number, dW: number, yW: number, band: number, W: number): THREE.BufferGeometry {
-  const [gap, thick] = APRON_BAND;
+  const thick = APRON_BAND[1];
   const N = 128;
-  const smooth = (e0: number, e1: number, x: number) => {
-    const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
-    return t * t * (3 - 2 * t);
-  };
   // điểm trên vành nở `L` px ở góc `p` (0 trước bụng), độ cao `y` px (y xuống), ra đơn vị three
   const at = (p: number, L: number, y: number) => new THREE.Vector3((aW + L) * Math.sin(p) * U, -y * U, (dW + L) * Math.cos(p) * U);
-  const liftAt = (p: number) => {
-    const x = Math.abs(aW * Math.sin(p));
-    const cover = Math.cos(p) > 0 ? (1 - smooth(W - 1, W + 3, x)) * smooth(-0.05, 0.2, Math.cos(p)) : 0;
-    return gap + cover * (APRON_LIFT + gap);
-  };
+  const liftAt = (p: number) => apronBandLift(aW, W, p);
   const [yT, yB] = [yW - band / 2, yW + band / 2];
   const pos: number[] = [];
   const idx: number[] = [];

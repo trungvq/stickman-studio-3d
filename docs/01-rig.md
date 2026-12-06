@@ -184,7 +184,7 @@ thì đọc mục [bước 1 không được sửa rig](07-lam-tap.md#bước-1-
 trước.
 
 Socket nhận `src: "none"` (trống) hay `"sculpt"` (dựng khối, số đo ở trường riêng của socket);
-người 3D dựng bảy socket `BUILT_SOCKETS` (`torso`, `hem`, `hair`, `crown`, `headAcc`, `faceAcc`, `neck`).
+người 3D dựng tám socket `BUILT_SOCKETS` (`torso`, `torsoAcc`, `hem`, `hair`, `crown`, `headAcc`, `faceAcc`, `neck`).
 
 | Socket | Vị trí | Cắm được gì |
 |---|---|---|
@@ -194,6 +194,7 @@ người 3D dựng bảy socket `BUILT_SOCKETS` (`torso`, `hem`, `hair`, `crown`
 | `faceAcc` | Ngang mắt | [Kính dựng khối](12-trang-phuc-3d.md#kính-dựng-khối) (`glasses`) |
 | `neck` | Khớp cổ | [Khăn vắt vai và kính gài nẹp](12-trang-phuc-3d.md#khăn-vắt-vai-và-kính-gài-nẹp) (`drape`, `shades`), [dây chuyền](12-trang-phuc-3d.md#dây-chuyền) (`necklace`) |
 | `torso` | Thân | [Thân áo dựng khối](12-trang-phuc-3d.md#thân-áo-dựng-khối) (`garment`) |
+| `torsoAcc` | Thân, trên áo | [Đồ giắt trên áo](12-trang-phuc-3d.md#đồ-giắt-trên-áo) (`clips`: bộ đàm, camera đeo ngực, huy hiệu), đặt theo mốc thân, chồng lên áo đang mặc |
 | `hem` | Hông | [Váy dựng khối](12-trang-phuc-3d.md#váy-dựng-khối) (`skirt`) |
 | `handRight/handLeft` | Bàn tay phải, trái | Chỉ `src: "none"`: khoá có trong `PIECE_KEYS` để `equip` gọi tên, không dựng gì. Đồ cầm tay là [món cầm tay](#món-cầm-tay) hay vật three gắn bằng `dress` |
 | `back` | Giữa lưng | Đồ vác vai — **chưa dựng**, không có trong `PIECE_KEYS` |
@@ -242,7 +243,7 @@ tên vật trong nó là một giao kèo: mọi nhân vật đóng vai ấy ph�
 
 **Người 3D mặc đồ bằng `wardrobe`.** Người three dựng hình từ `pieces` một lần, nên đổi đồ là dựng người khác:
 `wardrobe(nhânVật, make)` giữ một bản cho mỗi bộ mảnh ở các socket người 3D dựng hình (`BUILT_SOCKETS`: `torso`,
-`hem`, `hair`, `crown`, `headAcc`, `faceAcc`, `neck`) và mỗi dáng đứng / ngồi; `get(sceneAt(...).equip, ngồi)` mặc
+`torsoAcc`, `hem`, `hair`, `crown`, `headAcc`, `faceAcc`, `neck`) và mỗi dáng đứng / ngồi; `get(sceneAt(...).equip, ngồi)` mặc
 `equip` vào JSON (`equipCharacter`), trả bản đúng bộ và báo `fresh` khi vừa dựng để chỗ gọi thêm vào cảnh. Cảnh three
 `buildWorld` ([03](03-scene.md#cảnh-3d)) dựng bản mở màn trước, bản khác lần đầu cần tới, mỗi khung chỉ hiện một bản: `cast[].equip` (yukata đứng hay
 ngồi, có hay không lọn tóc) và `keys[].equip` giữa cảnh (thay áo, tháo kính gài nẹp) đều đổi được ở 3D. Bản mới dựng
