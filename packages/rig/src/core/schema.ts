@@ -150,6 +150,12 @@ export const SculptSchema = z.object({
   wispCurl: z.number().min(0).max(1).default(0.4),
   /** Tóc con: nửa bề rộng chân lọn, lần bán kính sọ */
   wispWidth: z.number().min(0.02).max(0.2).default(0.06),
+  /** Lọn nướng (`layered`, `curtainBob`): phần đuôi dưới tai dài bấy nhiêu lần bản nướng; `1` đúng bản nướng */
+  cardLength: z.number().min(0.2).max(2.5).default(1),
+  /** Lọn nướng: bề ngang (và bề dày) mỗi lọn bấy nhiêu lần bản nướng */
+  cardWidth: z.number().min(0.3).max(2).default(1),
+  /** Lọn nướng: giữ bấy nhiêu phần số lọn, bỏ cố định theo số thứ tự lọn; `1` giữ hết */
+  cardKeep: z.number().min(0).max(1).default(1),
 });
 
 /**

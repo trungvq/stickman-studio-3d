@@ -107,6 +107,10 @@ describe('trường JSON của tóc', () => {
     ['wispLength', P.bunWisps.sculpt, 1.1],
     ['wispCurl', P.bunWisps.sculpt, 0.9],
     ['wispWidth', P.bunWisps.sculpt, 0.1],
+    ['cardLength', P.curtainBob.sculpt, 1.4],
+    ['cardWidth', P.curtainBob.sculpt, 1.3],
+    ['cardKeep', P.layered.sculpt, 0.7],
+    ['part', P.curtainBob.sculpt, 30],
   ];
   for (const [key, s, v] of cases)
     it(`đọc \`${key}\``, () => {

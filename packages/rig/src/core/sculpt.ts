@@ -212,9 +212,10 @@ interface SculptStyleDef {
   bun?: [radius: number, squash: number];
   /**
    * Lọn nướng từ lưới mẫu (`SCULPT_CARDS`): tên bộ; bề dày bằng bấy nhiêu phần nửa bề ngang; độ thon `0…1` về mũi nhọn
-   * (`0` giữ bề ngang của dải mẫu tới ngọn, `1` thon như lọn dẹt). docs/12-trang-phuc-3d.md#lọn-nướng-từ-lưới-mẫu
+   * (`0` giữ bề ngang của dải mẫu tới ngọn, `1` thon như lọn dẹt); kinh độ ngôi của bản nướng.
+   * docs/12-trang-phuc-3d.md#lọn-nướng-từ-lưới-mẫu
    */
-  cards?: [set: SculptCardSet, thick: number, taper: number];
+  cards?: [set: SculptCardSet, thick: number, taper: number, part: number];
 }
 
 /** Bảng hình của từng kiểu; JSON chỉ chọn tên kiểu và vài số nhỏ. docs/12-trang-phuc-3d.md#tóc-gai */
@@ -475,7 +476,7 @@ export const SCULPT_STYLES: Record<SculptStyle, SculptStyleDef> = {
     partRound: 12,
     rim: 0.25,
     ease: 0.35,
-    cards: ["curtainBob", 0.3, 0.3],
+    cards: ["curtainBob", 0.3, 0.3, 6],
   },
   anime: {
     // Lọn dẹt chảy từ đỉnh: mái rủ so le, sườn và gáy hai lớp lọn chồng, lọn đỉnh nằm sát chảy ra trước
@@ -508,7 +509,7 @@ export const SCULPT_STYLES: Record<SculptStyle, SculptStyleDef> = {
   layered: {
     // Nhiều lớp lọn dẹt nướng từ lưới mẫu, vỏ mỏng bên dưới che khe giữa các lọn
     spikes: [],
-    cards: ["layered", 0.35, 0.3],
+    cards: ["layered", 0.35, 0.3, 30],
   },
 };
 
@@ -1324,39 +1325,80 @@ export function lockRings(
   return rings;
 }
 
+/** Lọn nướng: dưới độ cao này (sọ đơn vị) là phần đuôi mà `cardLength` co giãn */
+export const CARD_HANG_Y = -0.2;
+/** Lọn nướng: ngôi xoay đủ góc từ độ cao `[1]` trở lên, không xoay từ `[0]` trở xuống */
+export const CARD_TWIST_Y = [0, 0.6] as const;
+
+/** Một lọn nướng sau `cardLength`: dưới `CARD_HANG_Y` kéo dọc khi dài ra, cắt bớt khi ngắn lại; giữ số hàng */
+function cardResize(rows: [Vec3, Vec3][], scale: number): [Vec3, Vec3][] {
+  if (scale === 1) return rows;
+  const y0 = CARD_HANG_Y;
+  if (scale > 1)
+    return rows.map(([c, w]) => [c[1] < y0 ? [c[0], y0 + (c[1] - y0) * scale, c[2]] : c, w]);
+  // Ngắn lại: cắt đường lọn ở quãng dài `scale` phần đoạn dưới y0 rồi lấy mẫu lại cùng số hàng
+  const len = [0];
+  for (let m = 1; m < rows.length; m++)
+    len.push(len[m - 1] + Math.hypot(...rows[m][0].map((x, d) => x - rows[m - 1][0][d])));
+  const below = rows.findIndex(([c]) => c[1] < y0);
+  if (below < 0) return rows;
+  const start = len[Math.max(0, below - 1)];
+  const end = start + (len[len.length - 1] - start) * scale;
+  const at = (l: number): [Vec3, Vec3] => {
+    let m = 1;
+    while (m < rows.length - 1 && len[m] < l) m++;
+    const u = Math.min(1, Math.max(0, (l - len[m - 1]) / (len[m] - len[m - 1] || 1)));
+    const mix = (a: Vec3, b: Vec3) => a.map((x, d) => x + (b[d] - x) * u) as Vec3;
+    return [mix(rows[m - 1][0], rows[m][0]), mix(rows[m - 1][1], rows[m][1])];
+  };
+  const n = rows.length;
+  return rows.map((_, m) => at((end * m) / (n - 1)));
+}
+
 /**
  * Lọn nướng (`cards` của kiểu) ra vòng tiết diện như `lockRings`: mỗi hàng một vòng dẹt `RING` đỉnh quanh tâm hàng, bề
- * ngang theo dải mẫu, bề dày theo pháp tuyến dải quay ra ngoài sọ; mũi là một đỉnh. `part` âm thì lật gương ngôi; `spike`
+ * ngang theo dải mẫu, bề dày theo pháp tuyến dải quay ra ngoài sọ; mũi là một đỉnh. Phần đỉnh đầu xoay quanh trục dọc
+ * cho ngôi tới `|part|`, `part` âm thì lật gương; `cardLength`, `cardWidth`, `cardKeep` co giãn, thưa lọn; `spike`
  * bằng 0 thì không có lọn
  */
 export function cardRings(s: Sculpt): Vec3[][][] {
   const def = SCULPT_STYLES[s.style].cards;
   if (!def || !(def[0] in SCULPT_CARDS) || s.spike <= 0) return [];
-  const [set, thickness, taper] = def;
+  const [set, thickness, taper, basePart] = def;
   const flip = s.part < 0 ? -1 : 1;
+  const turn = (Math.abs(s.part) - basePart) * (Math.PI / 180);
+  // Xoay về +x quanh trục dọc, đủ góc trên đỉnh, nhạt dần xuống ngang tai
+  const twist = (v: Vec3, y: number): Vec3 => {
+    const a = turn * step(CARD_TWIST_Y[0], CARD_TWIST_Y[1], y);
+    const [c, sn] = [Math.cos(a), Math.sin(a)];
+    return [v[0] * c + v[2] * sn, v[1], v[2] * c - v[0] * sn];
+  };
   const side = (v: Vec3): Vec3 => [v[0] * flip, v[1], v[2]];
-  return sculptCards(set).map((rows) => {
-    const C = rows.map(([c]) => side(c));
-    const n = C.length;
-    return rows.map(([, w0], m): Vec3[] => {
-      if (m === n - 1) return [C[m]];
-      const v = m / (n - 1);
-      const tan = unitV(
-        C[Math.min(m + 1, n - 1)].map((x, d) => x - C[Math.max(m - 1, 0)][d]) as Vec3,
-      );
-      const w = side(w0);
-      const half = Math.hypot(...w);
-      let up = unitV(cross(tan, w));
-      if (dot(up, C[m]) < 0) up = up.map((x) => -x) as Vec3;
-      const k = 1 + (Math.cos((Math.PI / 2) * v ** 1.6) ** 0.8 - 1) * taper;
-      const across = unitV(w);
-      return Array.from({ length: RING }, (_, i) => {
-        const a = (i / RING) * 2 * Math.PI;
-        const [u, t] = [Math.cos(a) * half * k, Math.sin(a) * half * k * thickness];
-        return C[m].map((x, d) => x + across[d] * u + up[d] * t) as Vec3;
+  return sculptCards(set)
+    .filter((_, i) => s.cardKeep >= 1 || hash(i) < s.cardKeep)
+    .map((baked) => {
+      const rows = cardResize(baked, s.cardLength);
+      const C = rows.map(([c]) => side(twist(c, c[1])));
+      const n = C.length;
+      return rows.map(([c0, w0], m): Vec3[] => {
+        if (m === n - 1) return [C[m]];
+        const v = m / (n - 1);
+        const tan = unitV(
+          C[Math.min(m + 1, n - 1)].map((x, d) => x - C[Math.max(m - 1, 0)][d]) as Vec3,
+        );
+        const w = side(twist(w0, c0[1]));
+        const half = Math.hypot(...w) * s.cardWidth;
+        let up = unitV(cross(tan, w));
+        if (dot(up, C[m]) < 0) up = up.map((x) => -x) as Vec3;
+        const k = 1 + (Math.cos((Math.PI / 2) * v ** 1.6) ** 0.8 - 1) * taper;
+        const across = unitV(w);
+        return Array.from({ length: RING }, (_, i) => {
+          const a = (i / RING) * 2 * Math.PI;
+          const [u, t] = [Math.cos(a) * half * k, Math.sin(a) * half * k * thickness];
+          return C[m].map((x, d) => x + across[d] * u + up[d] * t) as Vec3;
+        });
       });
     });
-  });
 }
 
 /** Làm tròn đối xứng quanh 0 như `toFixed(1)`, nhanh hơn nhiều */
