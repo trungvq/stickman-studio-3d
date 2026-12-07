@@ -33,7 +33,7 @@ function hairLines(s: Sculpt, lines: Vec3[][]) {
   const r0 = Math.sqrt(1 - c * c);
   const vert: Vec3 = [0, 1, 0];
   const ahead: Vec3 = [-n[2] * side, 0, Math.abs(n[0])];
-  if (def.crease && !def.fringe) {
+  if (def.crease && (!def.fringe || def.fringe === "split")) {
     const ring = (a: number) => n.map((v, d) => v * c + r0 * (ahead[d] * Math.cos(a * D) + vert[d] * Math.sin(a * D))) as Vec3;
     const bare = ([x, y, z]: Vec3) => Math.asin(y) / D < hairline(s, Math.atan2(x, z) / D) - 2;
     let a0 = Math.asin(Math.min(1, Math.sin(from * D) / r0)) / D;
@@ -81,6 +81,10 @@ const SHELL_ROWS = [...Array.from({ length: 2 * SHELL_FINE }, (_, k) => k / 2), 
  */
 export type HairFlow = [lon: number, u: number, ax: number, ay: number, along: number, cells: number];
 
+/** Độ vồng đuôi ngựa còn bấy nhiêu phần khi `tie` từ mức sau xuống mức đầu của `PONY_LOW_TIE` */
+const PONY_LOW_ARCH = 0.45;
+const PONY_LOW_TIE = [-15, 30] as const;
+
 /** Số sợi quanh vỏ và mặt rủ; lọn, đuôi, búi tính riêng */
 const SHELL_CELLS = 40;
 
@@ -97,6 +101,8 @@ export interface SculptMesh {
   spikes: Vec3[][];
   /** Tam giác `spikes` trong quãng `[đầu, cuối)` là tóc con: rủ theo trọng lực như `hang` dưới xích đạo */
   fall?: [number, number];
+  /** Tam giác `spikes` trong quãng `[đầu, cuối)` là đuôi ngựa, `at` gốc trên sọ đơn vị: xa gốc thì dời cứng theo gốc */
+  tail?: { range: [number, number]; at: Vec3 };
   hang: Vec3[][];
   lines: Vec3[][];
   /** Vân tóc ở từng đỉnh, song song với tam giác của `shell`, `spikes`, `hang` */
@@ -296,8 +302,11 @@ export function sculptMesh(raw: Partial<Sculpt>, { cut, accent = false }: { cut?
         return p;
       }));
     };
+    const tail0 = out.spikes.length;
     if (def.pony) {
-      const [w0, arch, flat] = def.pony;
+      const [w0, arch0, flat] = def.pony;
+      // buộc thấp thì tóc dồn về gáy ít, đuôi rời gáy sát hơn
+      const arch = arch0 * (PONY_LOW_ARCH + (1 - PONY_LOW_ARCH) * step(PONY_LOW_TIE[0], PONY_LOW_TIE[1], s.tie));
       const width = w0 * s.knotSize;
       const anchor = onSkull(s.tieLon, s.tie, 0);
       const at = (a: number, b: number): Vec3 => anchor.map((v, d) => v + n[d] * arch * a + g[d] * s.tail * b) as Vec3;
@@ -340,6 +349,7 @@ export function sculptMesh(raw: Partial<Sculpt>, { cut, accent = false }: { cut?
       flows.set(c, [f[0], f[1], 0, 0, f[4], f[5]]);
       for (let r = 0; r < KNOT_RING_3D; r++) tri(out.spikes, [c, end[r], end[(r + 1) % KNOT_RING_3D]], mid(rings[Math.floor(rings.length / 2)]));
     }
+    if (def.pony) out.tail = { range: [tail0, out.spikes.length], at: onSkull(s.tieLon, s.tie, 0) };
   }
   for (const k of ['shell', 'spikes', 'hang'] as const) out.flow[k] = out[k].map((t) => t.map((p) => flows.get(p) ?? flowAt(p)));
   return out;

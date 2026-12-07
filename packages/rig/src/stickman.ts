@@ -18,7 +18,7 @@ import { blushLevel, humanEyeBox, chibiShape, lookStep, mouthStep } from './core
 import { wornSkirt } from './core/skirtShape';
 import { apronOf, hangsFromHip, matchWrap } from './core/hem';
 import { GARMENT_STYLES, garmentOf, humanNeckWidth, NECK_BEND, opensFront } from './core/torso';
-import { greyWeight, hairLook, setBluntSideburn, type HairLook } from './core/sculpt';
+import { greyWeight, hairLook, setBluntSideburn, step, type HairLook } from './core/sculpt';
 import { FACE_R, HUMAN_HEAD, humanHair, humanShell, humanSkull, setHeadShape, SKULL3 } from './core/humanHead';
 import type { GlassesFace } from './core/glasses';
 import { Ankle, earGroup, handRig, humanHeadGeometry, NECK_COLS, neckGeometry, noseGeometry, pelvisGeometry, shoeMesh, type Hand } from './human';
@@ -386,6 +386,9 @@ function hangHair(p: Vec3): Vec3 {
   return [p[0] + root[0] - n[0] + out * n[0], p[1] + root[1], p[2] + root[2] - n[2] + out * n[2]];
 }
 
+/** Đuôi ngựa dời theo sọ bên dưới ở gốc, cách gốc từ mức đầu tới mức sau (sọ đơn vị) thì chuyển dần sang dời cứng theo gốc */
+const TAIL_RIGID = [0.15, 0.6] as const;
+
 /**
  * Tóc dựng khối của rig (`pieces.hair.sculpt` trong JSON nhân vật), lưới hệ sọ đơn vị phóng theo khối đầu. Đầu `human`:
  * vỏ và nét trên vỏ dời theo sọ giữ bề dày (`humanShell`), lọn và búi theo `humanHair`, mặt rủ theo `hangHair`.
@@ -406,7 +409,16 @@ function sculptHair(head: THREE.Object3D, sculpt: Partial<Sculpt>, color: string
       return [a[0] + (k * p[0]) / h, a[1], a[2] + (k * p[2]) / h];
     };
     const [f0, f1] = mesh.fall ?? [0, 0];
-    for (const tris of [mesh.shell, mesh.spikes, mesh.hang]) tris.forEach((t, i) => (tris[i] = t.map(tris === mesh.hang ? hang : tris === mesh.shell ? shell : i >= f0 && i < f1 ? drop : bend) as typeof t));
+    // đuôi ngựa: gốc bám sọ như lọn, xa gốc dời cứng theo gốc, nên đuôi thò dưới đầu không bị gáy, cổ thu vào kéo quặp
+    const [t0, t1] = mesh.tail?.range ?? [0, 0];
+    const at = mesh.tail?.at ?? [0, 0, 0];
+    const atMoved = bend(at);
+    const tail = (p: number[]) => {
+      const a = bend(p);
+      const k = step(TAIL_RIGID[0], TAIL_RIGID[1], Math.hypot(p[0] - at[0], p[1] - at[1], p[2] - at[2]));
+      return a.map((v, d) => v + (p[d] + atMoved[d] - at[d] - v) * k);
+    };
+    for (const tris of [mesh.shell, mesh.spikes, mesh.hang]) tris.forEach((t, i) => (tris[i] = t.map(tris === mesh.hang ? hang : tris === mesh.shell ? shell : i >= f0 && i < f1 ? drop : i >= t0 && i < t1 ? tail : bend) as typeof t));
     mesh.lines.forEach((l, i) => (mesh.lines[i] = l.map(shell) as typeof l));
   }
   // vỏ ngược đánh nhau độ sâu với sọ ngay dưới và bị vỏ tóc che ở lọn nằm sát: nét bóng dáng vẽ ở hậu kỳ

@@ -368,6 +368,15 @@ export const SCULPT_STYLES: Record<SculptStyle, SculptStyleDef> = {
     ],
   },
   pony: { spikes: [], pony: [0.3, 0.4, 0.75] },
+  ponyCenter: {
+    // Đuôi ngựa ngôi giữa: rãnh ngôi chạy qua đỉnh về chỗ buộc, mái ngắn rẽ đều hai bên
+    spikes: [],
+    pony: [0.3, 0.4, 0.75],
+    crease: [0.7, 0.07, 0],
+    fringe: "split",
+    reach: 60,
+    partRound: 6,
+  },
   bun: { spikes: [], bun: [0.34, 0.8] },
   messy: {
     // Vài lọn vểnh trên đỉnh, mái răng cưa không đều, đuôi so le hất ra
@@ -807,6 +816,19 @@ export const SCULPT_PRESETS = {
       tie: 28,
       tieLon: -150,
       tail: 1.25,
+    },
+  },
+  ponyCenter: {
+    label: "Đuôi ngựa thấp ngôi giữa",
+    sculpt: {
+      style: "ponyCenter",
+      front: 40,
+      part: 0,
+      fringe: 22,
+      volume: 0.1,
+      tie: -14,
+      tail: 1.8,
+      knotSize: 0.85,
     },
   },
   bunLow: {

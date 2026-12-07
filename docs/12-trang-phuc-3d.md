@@ -33,7 +33,7 @@ ba. `hairline` ở `core/sculpt.ts`; người 3D dựng lưới bằng `sculptMe
 | `bangTo` | −50 | Kinh độ chỗ mái lệch rủ sâu nhất |
 | `bangThick` | 0.1 | Bề dày mép mái lệch, lần bán kính sọ |
 | `length` | 0 | Đuôi tóc dưới tâm đầu bấy nhiêu lần bán kính, đo theo trọng lực; `0` là tóc không rủ |
-| `style` | `plain` | Kiểu: `plain` vỏ trơn, `neat` chải gọn có rãnh ngôi và lọn chải, `spiky` lọn lá dày toả từ xoáy và mái răng cưa, `round` mái bằng khối tròn phồng, `center` ngôi giữa mái rẽ hai bên, `bob` đuôi cụp, `shoulder` ngang vai gợn sóng, `slick` trán cao vuốt ngược, `curly` xoăn búp, `bald` hói đỉnh chỉ còn vành tóc, `pony` đuôi ngựa, `bun` búi, `messy` ngắn xù mái răng cưa đuôi so le, `afro` xoăn bồng ôm cả đầu, `buzz` đầu đinh sát da, `crop` tròn ngắn có lọn xoáy, `quiff` mái dựng vuốt ngược, `anime` lọn dẹt nhọn chảy từ xoáy, `layered` nhiều lớp lọn nướng từ lưới mẫu, `curtainBob` [bob mái rèm](#bob-mái-rèm), `centerBob` [bob ngôi giữa](#bob-ngôi-giữa); hình của kiểu ở bảng `SCULPT_STYLES` |
+| `style` | `plain` | Kiểu: `plain` vỏ trơn, `neat` chải gọn có rãnh ngôi và lọn chải, `spiky` lọn lá dày toả từ xoáy và mái răng cưa, `round` mái bằng khối tròn phồng, `center` ngôi giữa mái rẽ hai bên, `bob` đuôi cụp, `shoulder` ngang vai gợn sóng, `slick` trán cao vuốt ngược, `curly` xoăn búp, `bald` hói đỉnh chỉ còn vành tóc, `pony` đuôi ngựa, `ponyCenter` [đuôi ngựa ngôi giữa](#đuôi-ngựa-ngôi-giữa), `bun` búi, `messy` ngắn xù mái răng cưa đuôi so le, `afro` xoăn bồng ôm cả đầu, `buzz` đầu đinh sát da, `crop` tròn ngắn có lọn xoáy, `quiff` mái dựng vuốt ngược, `anime` lọn dẹt nhọn chảy từ xoáy, `layered` nhiều lớp lọn nướng từ lưới mẫu, `curtainBob` [bob mái rèm](#bob-mái-rèm), `centerBob` [bob ngôi giữa](#bob-ngôi-giữa); hình của kiểu ở bảng `SCULPT_STYLES` |
 | `spike` | 1 | Hệ số nhân chiều dài gai, lọn vuốt và lọn dẹt của kiểu; `0` tắt cả ba |
 | `crownSide` / `crownBack` | 22 / 32 | Kiểu hói: vĩ độ mép trên vành tóc ở hai bên, sau gáy |
 | `crownFrom` / `crownEase` | 80 / 12 | Kiểu hói: kinh độ mũi trước của vành, và số độ kinh từ mũi tới chỗ vành mở hết bề cao |
@@ -80,6 +80,7 @@ Các mẫu dưới đây ghép từ kiểu sẵn có và trường chung, không
 | `halfUp` | Nửa búi nửa xoã | `bun`, `tie` 74, `length` 1.45 — [nửa buộc nửa xoã](#nửa-buộc-nửa-xoã) |
 | `ponyHalf` | Nửa buộc đuôi ngựa | `pony`, `tie` 62, `tail` 0.8, `length` 1.4 |
 | `ponySide` | Đuôi ngựa lệch | `pony`, `tie` 28, `tieLon` −150, `tail` 1.25 |
+| `ponyCenter` | Đuôi ngựa thấp ngôi giữa | `ponyCenter`, `front` 40, `fringe` 22, `tie` −14, `tail` 1.8, `knotSize` 0.85 |
 | `bunLow` | Búi thấp | `bun`, `tie` 8, `knotSize` 1.4 |
 | `bunWisps` | Búi thấp tóc con | `bun`, `tie` 8, `knotSize` 1.3, `wisps` 2 — [tóc con](#tóc-con-quanh-mặt) |
 
@@ -425,6 +426,11 @@ gáy), vĩ độ `tie`; không vẽ đường ngôi. Khối là ống có lướ
   `P1 = P0 + n·arch`, `P2 = P0 + n·1.1·arch + g·0.45·tail`, `P3 = P0 + n·0.8·arch + g·tail`:
   `n` pháp tuyến sọ ở chỗ buộc, `g` trọng lực trong nhóm đầu như [mặt rủ](#tóc-rủ). Đuôi
   rời gáy, vồng ra rồi buông thẳng xuống khung hình dù đầu lắc, gật hay nhóm đầu xoay.
+  Buộc thấp thì đuôi rời gáy sát hơn: `arch` nhân `0.45 + 0.55·smoothstep(−15, 30, tie)`
+  (`PONY_LOW_ARCH`, `PONY_LOW_TIE`).
+- **Đuôi trên đầu `human`**: gốc dời theo sọ bên dưới như lọn (`humanHair`), cách gốc từ 0.15 tới 0.6 sọ đơn vị
+  (`TAIL_RIGID`) chuyển dần sang dời cứng bằng độ dời của gốc, nên phần đuôi thò dưới đầu không bị gáy, cổ thu vào
+  kéo quặp về cổ.
   Bán kính `width·(0.3 + 0.7·smoothstep(0, 0.3, v))·(1 − v³)`: thắt ở chỗ buộc, phồng ra
   rồi thon nhọn tới mũi.
 - **Đuôi ôm gáy**: điểm trục lọt vào mặt cầu bán kính `1 + volume + 0.9·r(v)` bị đẩy ra
@@ -443,9 +449,15 @@ gáy), vĩ độ `tie`; không vẽ đường ngôi. Khối là ống có lướ
 | `ponyLow` (đuôi ngựa buộc thấp) | 52 | 0 | 0 | 0.07 | 15 | 0.65 |
 
 Đuôi của hai mẫu ngắn vừa đủ để mũi đuôi không thò xuống dưới đáy đầu ở mọi góc lắc, gật
-±25°: nhìn trước đuôi nằm gọn sau đầu, nhìn nghiêng và sau lưng mới thấy. Buộc thấp đặt
-`tie` 15 chứ không sát gáy, vì gốc sát gáy thì đuôi ngắn mấy cũng lòi dưới đầu.
+±25°: nhìn trước đuôi nằm gọn sau đầu, nhìn nghiêng và sau lưng mới thấy. Đuôi buộc sát gáy rủ xuống lưng:
+`tie` quanh −15, `tail` 1.8–2.4, `knotSize` 0.85.
 | `bun` (búi cao) | 52 | 0 | 0 | 0.07 | 72 | — |
+
+#### Đuôi ngựa ngôi giữa
+
+Kiểu `ponyCenter` là đuôi ngựa (cùng trường `pony` của bảng) cộng rãnh ngôi (`crease` `[0.7, 0.07, 0]`) có nét ngôi chạy
+từ trán qua đỉnh và mái `split` rẽ đều hai bên (`reach` 60, `partRound` 6): `part` 0 là ngôi giữa, `fringe` hạ chân
+tóc hai bên thái dương cho mái che góc trán.
 
 Búi thấp to (mẫu `bunLow`): `bun` với `tie` quanh 5–10 và `knotSize` 1.4 — khối rủ tới ngang gáy mà còn cách cổ áo.
 
