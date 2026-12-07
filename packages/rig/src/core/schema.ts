@@ -158,6 +158,10 @@ export const SculptSchema = z.object({
   cardWidth: z.number().min(0.3).max(2).default(1),
   /** Lọn nướng: giữ bấy nhiêu phần số lọn, bỏ cố định theo số thứ tự lọn; `1` giữ hết */
   cardKeep: z.number().min(0).max(1).default(1),
+  /** Lọn nướng: lọn mái (ngọn nằm trên trán) dài bấy nhiêu lần bản nướng, cắt từ ngọn; `1` đúng bản nướng */
+  cardFringe: z.number().min(0.2).max(1).default(1),
+  /** Lọn nướng: bề ngang riêng lọn mái, nhân thêm vào `cardWidth`, không đổi bề dày và chân lọn; trên `1` thì lọn đè nhau, bớt khe hở trán */
+  cardFringeWidth: z.number().min(0.3).max(2.5).default(1),
 });
 
 /**

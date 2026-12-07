@@ -54,6 +54,8 @@ ba. `hairline` ở `core/sculpt.ts`; người 3D dựng lưới bằng `sculptMe
 | `cardLength` | 1 | [Lọn nướng](#lọn-nướng-từ-lưới-mẫu): phần dưới `CARD_HANG_Y` dài bấy nhiêu lần bản nướng, `0.2…2.5` |
 | `cardWidth` | 1 | Lọn nướng: bề ngang và bề dày mỗi lọn bấy nhiêu lần bản nướng, `0.3…2` |
 | `cardKeep` | 1 | Lọn nướng: giữ bấy nhiêu phần số lọn, bỏ cố định theo thứ tự lọn |
+| `cardFringe` | 1 | Lọn nướng: lọn mái (ngọn nằm trên trán) dài bấy nhiêu lần bản nướng, `0.2…1` |
+| `cardFringeWidth` | 1 | Lọn nướng: bề ngang riêng lọn mái, nhân thêm vào `cardWidth`, `0.3…2.5` |
 
 Mặc định là tóc ngắn rẽ ngôi lệch của nam. `SCULPT_PRESETS` là bộ số mẫu — `short`
 (tóc nam ngắn), `buzz` (đầu đinh, `style: "buzz"`), `crop` (tròn ngắn, `style: "crop"`), `quiff` (mái dựng vuốt ngược, `style: "quiff"`), `spiky` (rối gai, `style: "spiky"`), `neat` (rẽ ngôi chải gọn,
@@ -301,6 +303,11 @@ hàng là tâm và nửa bề ngang (véc-tơ) trên sọ đơn vị trước kh
 - `cardLength` kéo dài hay cắt ngắn phần lọn dưới `CARD_HANG_Y` (giữ số hàng), `cardWidth` nhân bề ngang và bề dày,
   `cardKeep` bỏ bớt lọn theo `hash` thứ tự lọn. Bộ nướng từ mẫu khối thì lọn xếp kín mặt ngoài khối tóc, nên `cardKeep`
   dưới `1` để lộ lớp trong và vỏ thành khe.
+- `cardFringe`, `cardFringeWidth` chỉ đụng **lọn mái**: ngọn trên `CARD_HANG_Y` và trong `CARD_FRINGE_LON` độ kinh quanh
+  giữa mặt. Khác `1` thì bề ngang lọn mái bỏ bản nướng (ngọn cái tù cái mảnh) theo dáng lá: rộng nhất ở `CARD_LEAF_AT`
+  rồi thon tới mũi nhọn. Ngắn lại thì đường đi cắt từ ngọn, ngọn ép về trán (`CARD_FRINGE_TUCK`). Nới rộng thì lọn uốn
+  theo mặt sọ, giữ bề dày, chân lọn không đổi (`CARD_FRINGE_EASE`) nên băng đô không phồng; nới quá chừng `1.4` thì mũi
+  lại tù.
 - Vỏ bên dưới lấy chân tóc của JSON: đặt `front`, `ear`, `sideburn` cho vỏ phủ tới mép lọn ở trán, mai, không thì da
   lộ qua khe lọn.
 - Nướng một bộ: đặt đầu ma-nơ-canh của lưới mẫu khớp sọ rig (cầu khớp phần sọ trên, ICP theo góc cúi và tỉ lệ), mỗi đỉnh
@@ -397,6 +404,7 @@ má. Khác
   --rows 16 --thick 0.3 --taper 0.3 --shell '{"front":46,"part":0,"fringe":14,"volume":0.05}'`: `--crown` hạ khối đỉnh
   (tóc mẫu anime dày trên sọ), `--floor` uốn mềm mảng mái dài về ngang cằm, `--tuck` khum khối dưới vào gáy, `--widen`
   1.5 cho lọn đè nhau bớt bậc.
+- Mái gọn, kín, hở mày: `cardFringe` 0.78, `cardFringeWidth` 1.22, vỏ hạ `front` 30, `fringe` 10 lấp khe giữa các lọn.
 - `part` khác `0` xoay phần đỉnh thành ngôi lệch; `cardLength` dài, ngắn đuôi; `cardKeep` dưới `1` để lộ khe (lọn xếp
   kín mặt ngoài).
 

@@ -1,7 +1,7 @@
 import { HAIR_GREY_AT, SculptSchema, type Sculpt, type SculptStyle } from "./schema";
 import { D, SCULPT_BANG_TIP, SCULPT_DEPTH } from "./constants";
 import { onSkull, type Vec3 } from "./sphere";
-import { SCULPT_CARDS, sculptCards, type SculptCardSet } from "./sculptCards";
+import { SCULPT_CARDS, sculptCards, type CardRow, type SculptCardSet } from "./sculptCards";
 
 /** Lưới vỏ tóc: số cột kinh độ quanh sọ, số hàng từ chân tóc lên đỉnh */
 export const NT = 120;
@@ -1357,19 +1357,32 @@ export const CARD_HANG_Y = -0.2;
 /** Lọn nướng: ngôi xoay đủ góc từ độ cao `[1]` trở lên, không xoay từ `[0]` trở xuống */
 export const CARD_TWIST_Y = [0, 0.6] as const;
 
-/** Một lọn nướng sau `cardLength`: dưới `CARD_HANG_Y` kéo dọc khi dài ra, cắt bớt khi ngắn lại; giữ số hàng */
-function cardResize(rows: [Vec3, Vec3][], scale: number): [Vec3, Vec3][] {
-  if (scale === 1) return rows;
-  const y0 = CARD_HANG_Y;
-  if (scale > 1)
-    return rows.map(([c, w]) => [c[1] < y0 ? [c[0], y0 + (c[1] - y0) * scale, c[2]] : c, w]);
-  // Ngắn lại: cắt đường lọn ở quãng dài `scale` phần đoạn dưới y0 rồi lấy mẫu lại cùng số hàng
+/** Lọn nướng: ngọn trên `CARD_HANG_Y` và trong bấy nhiêu độ kinh quanh giữa mặt là lọn mái, `cardFringe` co giãn */
+export const CARD_FRINGE_LON = 75;
+
+/** Lọn mái nới đủ `cardFringeWidth` từ bấy nhiêu phần chiều dài, chân giữ nguyên */
+export const CARD_FRINGE_EASE = 0.45;
+
+/** Lọn mái cắt ngắn: ngọn ép bấy nhiêu phần quãng hở về bán kính `CARD_FRINGE_R` (sọ đơn vị) */
+export const CARD_FRINGE_TUCK = 0.8;
+export const CARD_FRINGE_R = 1.04;
+
+/** Lọn mái dáng lá: rộng nhất ở bấy nhiêu phần chiều dài; số mũ của quãng thon, `1` thẳng, hơn `1` phình rồi mới nhọn */
+export const CARD_LEAF_AT = 0.4;
+export const CARD_LEAF_POW = 0.95;
+
+/** Lọn nướng có phải lọn mái: ngọn nằm trên trán chứ không rủ xuống má hay ra sau */
+export function cardIsFringe(rows: [Vec3, Vec3][]): boolean {
+  const [x, y, z] = rows[rows.length - 1][0];
+  return y > CARD_HANG_Y && Math.abs(Math.atan2(x, z)) < (CARD_FRINGE_LON * Math.PI) / 180;
+}
+
+/** Cắt đường lọn: giữ `scale` phần quãng từ hàng `from` tới ngọn rồi lấy mẫu lại cùng số hàng */
+function cardCut(rows: [Vec3, Vec3][], from: number, scale: number): [Vec3, Vec3][] {
   const len = [0];
   for (let m = 1; m < rows.length; m++)
     len.push(len[m - 1] + Math.hypot(...rows[m][0].map((x, d) => x - rows[m - 1][0][d])));
-  const below = rows.findIndex(([c]) => c[1] < y0);
-  if (below < 0) return rows;
-  const start = len[Math.max(0, below - 1)];
+  const start = len[from];
   const end = start + (len[len.length - 1] - start) * scale;
   const at = (l: number): [Vec3, Vec3] => {
     let m = 1;
@@ -1383,10 +1396,40 @@ function cardResize(rows: [Vec3, Vec3][], scale: number): [Vec3, Vec3][] {
 }
 
 /**
+ * Lọn mái ngắn lại còn `scale` phần: đường đi cắt từ ngọn, bề ngang theo phần dài của bản nướng nên ngọn vẫn thuôn; ngọn
+ * ép dần về `CARD_FRINGE_R`, không thì chỗ cắt còn đang vồng xa trán, nhìn ngang chìa ra như lưỡi trai
+ */
+function cardFringeCut(baked: CardRow[], scale: number): CardRow[] {
+  const tuck = CARD_FRINGE_TUCK * step(0, 0.2, 1 - scale);
+  return cardCut(baked, 0, scale).map(([c, w], m, rows) => {
+    const k = Math.hypot(...baked[m][1]) / (Math.hypot(...w) || 1);
+    const r = Math.hypot(...c);
+    const pull = 1 - (Math.max(0, r - CARD_FRINGE_R) * tuck * (m / (rows.length - 1))) / r;
+    return [c.map((x) => x * pull) as Vec3, w.map((x) => x * k) as Vec3];
+  });
+}
+
+/** Nửa bề ngang lọn mái dáng lá ở phần dài `v`, lần chỗ rộng nhất: nở từ chân tới `CARD_LEAF_AT`, rồi thon tới mũi nhọn */
+const cardLeaf = (v: number) =>
+  v < CARD_LEAF_AT
+    ? 0.6 + 0.4 * step(0, CARD_LEAF_AT, v)
+    : 1 - ((v - CARD_LEAF_AT) / (1 - CARD_LEAF_AT)) ** CARD_LEAF_POW;
+
+/** Một lọn nướng sau `cardLength`: dưới `CARD_HANG_Y` kéo dọc khi dài ra, cắt bớt khi ngắn lại; giữ số hàng */
+function cardResize(rows: [Vec3, Vec3][], scale: number): [Vec3, Vec3][] {
+  if (scale === 1) return rows;
+  const y0 = CARD_HANG_Y;
+  if (scale > 1)
+    return rows.map(([c, w]) => [c[1] < y0 ? [c[0], y0 + (c[1] - y0) * scale, c[2]] : c, w]);
+  const below = rows.findIndex(([c]) => c[1] < y0);
+  return below < 0 ? rows : cardCut(rows, Math.max(0, below - 1), scale);
+}
+
+/**
  * Lọn nướng (`cards` của kiểu) ra vòng tiết diện như `lockRings`: mỗi hàng một vòng dẹt `RING` đỉnh quanh tâm hàng, bề
  * ngang theo dải mẫu, bề dày theo pháp tuyến dải quay ra ngoài sọ; mũi là một đỉnh. Phần đỉnh đầu xoay quanh trục dọc
- * cho ngôi tới `|part|`, `part` âm thì lật gương; `cardLength`, `cardWidth`, `cardKeep` co giãn, thưa lọn; `spike`
- * bằng 0 thì không có lọn
+ * cho ngôi tới `|part|`, `part` âm thì lật gương; `cardLength`, `cardWidth`, `cardKeep` co giãn, thưa lọn;
+ * `cardFringe`, `cardFringeWidth` riêng lọn mái; `spike` bằng 0 thì không có lọn
  */
 export function cardRings(s: Sculpt): Vec3[][][] {
   const def = SCULPT_STYLES[s.style].cards;
@@ -1404,7 +1447,16 @@ export function cardRings(s: Sculpt): Vec3[][][] {
   return sculptCards(set)
     .filter((_, i) => s.cardKeep >= 1 || hash(i) < s.cardKeep)
     .map((baked) => {
-      const rows = cardResize(baked, s.cardLength);
+      const fringe = cardIsFringe(baked);
+      const rows =
+        fringe && s.cardFringe < 1
+          ? cardFringeCut(baked, s.cardFringe)
+          : cardResize(baked, s.cardLength);
+      // Lọn mái đã chỉnh thì theo dáng lá: ngọn bản nướng cái tù cái mảnh như sợi, nới rộng là thành vuông
+      const leaf = fringe
+        ? step(0, 0.2, Math.max(1 - s.cardFringe, Math.abs(s.cardFringeWidth - 1)))
+        : 0;
+      const peak = Math.max(...rows.map(([, w]) => Math.hypot(...w)));
       const C = rows.map(([c]) => side(twist(c, c[1])));
       const n = C.length;
       return rows.map(([c0, w0], m): Vec3[] => {
@@ -1414,15 +1466,21 @@ export function cardRings(s: Sculpt): Vec3[][][] {
           C[Math.min(m + 1, n - 1)].map((x, d) => x - C[Math.max(m - 1, 0)][d]) as Vec3,
         );
         const w = side(twist(w0, c0[1]));
-        const half = Math.hypot(...w) * s.cardWidth;
+        const base = Math.hypot(...w);
+        const half = (base + (peak * cardLeaf(v) - base) * leaf) * s.cardWidth;
+        // Lọn mái nới dần từ chân và giữ bề dày: khối trên đỉnh (chỗ băng đô vắt qua) không phồng
+        const wide = fringe ? 1 + (s.cardFringeWidth - 1) * step(0, CARD_FRINGE_EASE, v) : 1;
         let up = unitV(cross(tan, w));
         if (dot(up, C[m]) < 0) up = up.map((x) => -x) as Vec3;
-        const k = 1 + (Math.cos((Math.PI / 2) * v ** 1.6) ** 0.8 - 1) * taper;
+        const k = 1 + (Math.cos((Math.PI / 2) * v ** 1.6) ** 0.8 - 1) * taper * (1 - leaf);
         const across = unitV(w);
         return Array.from({ length: RING }, (_, i) => {
           const a = (i / RING) * 2 * Math.PI;
-          const [u, t] = [Math.cos(a) * half * k, Math.sin(a) * half * k * thickness];
-          return C[m].map((x, d) => x + across[d] * u + up[d] * t) as Vec3;
+          const [u, t] = [Math.cos(a) * half * wide * k, Math.sin(a) * half * k * thickness];
+          const p = C[m].map((x, d) => x + across[d] * u) as Vec3;
+          // Lọn nới rộng uốn theo mặt sọ, không chìa hai mép phẳng ra khỏi trán
+          const bend = wide > 1 ? Math.hypot(...C[m]) / Math.hypot(...p) : 1;
+          return p.map((x, d) => x * bend + up[d] * t) as Vec3;
         });
       });
     });

@@ -130,6 +130,8 @@ describe('trường JSON của tóc', () => {
     ['part', P.curtainBob.sculpt, 30],
     ['cardLength', P.centerBob.sculpt, 1.3],
     ['part', P.centerBob.sculpt, 20],
+    ['cardFringe', P.centerBob.sculpt, 0.75],
+    ['cardFringeWidth', P.centerBob.sculpt, 1.8],
   ];
   for (const [key, s, v] of cases)
     it(`đọc \`${key}\``, () => {
