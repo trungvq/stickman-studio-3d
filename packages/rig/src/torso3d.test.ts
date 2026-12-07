@@ -93,6 +93,15 @@ describe('áo cổ chéo dựng khối', () => {
     expect(t.sheets.length).toBeGreaterThan(0);
   });
 
+  it('kimono, yukata (đai, cổ khép) cài vạt cao hơn áo làm việc; số đã khai vẫn thắng', () => {
+    const nf = (g: Record<string, unknown>) => garmentOf({ style: 'wrap', ...g } as Parameters<typeof garmentOf>[0]).neckFront;
+    const obi = { obi: { knot: 'taiko' } };
+    expect(nf({})).toBe(30);
+    expect(nf({ wrap: obi })).toBe(16);
+    expect(nf({ wrap: { ...obi, open: {} } })).toBe(30);
+    expect(nf({ neckFront: 34, wrap: obi })).toBe(34);
+  });
+
   it('dải cổ, cổ lót, da trong miệng cổ nằm ngoài mặt khối', () => {
     for (const hem of [-36, 5, 40]) {
       const t = mesh(full, { hem });

@@ -270,7 +270,10 @@ export function clipSolids(b: ClipBody, raw: Partial<Clip>): ClipSolid[] {
 
   const cd = c.cord;
   if (cd) {
-    const yM = s.top() + cd.drop * h;
+    // mic không qua chỗ hai vạt giao (cổ chéo cài cao): mép cổ còn sát trục thì dời mic lên tới chỗ đủ cho mic và dây
+    const room = cd.mic.width + cd.width;
+    let yM = s.top() + cd.drop * h;
+    while (yM > s.top() && b.collar(yM) + cd.out < room) yM -= 0.5;
     const xM = side * (b.collar(yM) + cd.out);
     const m = frameAt(b, xM, yM);
     const mBase = b.layer(xM, yM) + 0.2;

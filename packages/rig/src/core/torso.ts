@@ -159,6 +159,8 @@ interface GarmentStyleDef {
   hood?: Hood;
   /** Cổ chéo `garment.wrap`: dải cổ, đai, nút đai — chỉ người 3D dựng (`wrapParts`) */
   wrap?: boolean;
+  /** Cổ chéo khép có đai (`wrap.obi`, không `wrap.open`) — kimono, yukata: số này đè `dims` trước số đã khai */
+  obiDims?: Partial<Dims>;
   /** Áo khoác cổ V: miệng cổ và ve đo ở vai chuẩn, co giãn theo vai người mặc (`garmentOf` có `rig`) */
   shoulderFit?: boolean;
   /** Nửa rộng ve ở đỉnh ve mặc định, px ở vai chuẩn; `collar` đọc `g.lapel` đã co giãn */
@@ -1341,6 +1343,8 @@ export const GARMENT_STYLES: Record<GarmentStyle, GarmentStyleDef> = {
   wrap: {
     label: "Áo cổ chéo dựng khối",
     dims: { ...TEE, ease: 10, fit: 0.85, waist: 2, hem: 5, neck: 18, neckFront: 30, hemRound: 6 },
+    // Kimono, yukata cài vạt tới hõm cổ: chữ V da hở nhỏ, không xuống ngực như áo làm việc
+    obiDims: { neckFront: 16 },
     neckline: "v",
     marks: () => [],
     wrap: true,
@@ -1348,8 +1352,9 @@ export const GARMENT_STYLES: Record<GarmentStyle, GarmentStyleDef> = {
 };
 
 /**
- * Bộ số đã đủ: trường bỏ trống lấy số của kiểu; `clad` (`palette.clad`) thì `slope` là `cladSlope`. Có `rig` thì áo
- * khoác cổ V (`shoulderFit`) co giãn `neck` và `lapel` theo nửa rộng vai áo (`shoulderHalf + ease`) so với vai chuẩn
+ * Bộ số đã đủ: trường bỏ trống lấy số của kiểu (áo cổ chéo khép có đai lấy `obiDims` đè lên); `clad` (`palette.clad`)
+ * thì `slope` là `cladSlope`. Có `rig` thì áo khoác cổ V (`shoulderFit`) co giãn `neck` và `lapel` theo nửa rộng vai áo
+ * (`shoulderHalf + ease`) so với vai chuẩn
  */
 export function garmentOf(
   raw: Partial<Garment> | undefined,
@@ -1358,7 +1363,8 @@ export function garmentOf(
 ): Garment & Dims {
   const g = GarmentSchema.parse(raw ?? {});
   const def = GARMENT_STYLES[g.style];
-  const dims = { ...def.dims };
+  const kimono = def.obiDims && g.wrap?.obi && !g.wrap.open;
+  const dims = { ...def.dims, ...(kimono && def.obiDims) };
   for (const k of Object.keys(dims) as (keyof Dims)[]) if (g[k] !== undefined) dims[k] = g[k];
   if (clad) dims.slope = dims.cladSlope;
   if (!def.opens) delete g.open;

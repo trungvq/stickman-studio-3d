@@ -172,6 +172,8 @@ describe('đặt theo mốc thân', () => {
     const h = parseCharacter(c).data!.rig.height;
     const cord = cordOf(c);
     expect(Math.min(...cord.map((p) => p[0]))).toBeGreaterThan(0);
+    // `drop` mặc định quá chỗ hai vạt kimono giao: mic dời lên, dây không vắt qua giữa ngực
+    expect(Math.min(...cordOf(wear(kimono(), [{ ...RADIO, cord: {} }])).map((p) => p[0]))).toBeGreaterThan(0);
     expect(Math.min(...cord.map((p) => p[1]))).toBeLessThan(-(OBI.y + OBI.width / 2) * h - 15);
     // thẻ tên che quãng giữa dây: dây trong thẻ lún sau mặt thẻ
     const yMid = cord.reduce((s, p) => s + p[1], 0) / cord.length;

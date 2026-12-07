@@ -1054,8 +1054,9 @@ Không có chỏm vai: tay áo là ống `palette.sleeve*` của người mặc 
 
 `style: "wrap"` là thân áo vạt chéo — kimono, yukata, áo làm việc, áo bếp — một kiểu, nhiều bộ số.
 Số khác áo phông: `ease: 10`, `fit: 0.85`, `waist: 2`, `hem: 5`, `neck: 18`, `neckFront: 30`,
-`hemRound: 6`. Cổ chéo, dải cổ và đai khai ở `garment.wrap`; `wrapParts` của lõi dựng chúng,
-`torsoMesh` ra khối.
+`hemRound: 6`. Cổ chéo khép có đai (`wrap.obi`, không `wrap.open`) là kimono, yukata: bỏ trống `neckFront` thì lấy `16`
+(`obiDims`), hai vạt giao ở hõm cổ, chữ V da hở nhỏ như áo thật; áo làm việc, áo bếp không đai giữ `30`. Cổ chéo, dải cổ
+và đai khai ở `garment.wrap`; `wrapParts` của lõi dựng chúng, `torsoMesh` ra khối.
 
 ```json
 "torso": { "src": "sculpt", "garment": { "style": "wrap", "hem": -36, "neckBack": 8,
@@ -1948,7 +1949,7 @@ Không khai thì không có. Số đo px cỡ thật (250 px = 1 m), không nhâ
 | `color` | `#473B43` | Màu thân |
 | `antenna` | — | Que đầu tròn trên đỉnh: `x` −3.6 (lệch khỏi giữa đỉnh), `height` 7, `radius` 1.3, `color` |
 | `light` | — | Chấm đèn mặt trước: `x` 0, `down` 3.6 (tâm cách đỉnh), `size` 2.3 (đường kính), `color`, `glow` (tự sáng: không nhận, không đổ bóng) |
-| `cord` | — | Dây từ đỉnh lên mic kẹp mép cổ áo cùng bên: `x` 3.4 (chân dây), `drop` 30 (mic thấp hơn đỉnh viền cổ, nhân `rig.height`), `out` 0 (mic lệch ra phía vai khỏi mép cổ), `width` 1.5, `coil` `true` (lò xo; `false` ống trơn), `color`, `mic` { `size` 4.6, `width` 2.8, `color` } |
+| `cord` | — | Dây từ đỉnh lên mic kẹp mép cổ áo cùng bên: `x` 3.4 (chân dây), `drop` 30 (mic thấp hơn đỉnh viền cổ, nhân `rig.height`; quá chỗ hai vạt cổ chéo giao thì mic dời lên tới chỗ mép cổ còn đủ cho mic và dây), `out` 0 (mic lệch ra phía vai khỏi mép cổ), `width` 1.5, `coil` `true` (lò xo; `false` ống trơn), `color`, `mic` { `size` 4.6, `width` 2.8, `color` } |
 | `pouch` | — | Bao bọc phần dưới mốc: `color`, `rim` (màu viền miệng, bỏ trống là màu bao), `grow` 1.2 (rộng hơn thân mỗi phía) |
 
 Phần tuỳ chọn (`antenna`, `light`, `cord`, `pouch`) chỉ dựng khi khai; `{}` là lấy mặc định.
