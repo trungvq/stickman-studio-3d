@@ -313,9 +313,9 @@ hai, hoặc không có cái nào, là lỗi schema.
 |---|---|
 | `duration` | Giây cho một lượt `t: 0 → 1`. **Chỉ là nhịp mặc định** — scene được đè, và scene mới là chỗ quyết định lặp mấy lần |
 | `end` | Lấy mẫu qua mốc cuối: `wrap` nội suy vòng về mốc đầu, `hold` giữ nguyên mốc cuối. Đây là ngữ nghĩa **lấy mẫu**, không phải chuyện phát lại — sampler bắt buộc phải biết |
-| `mask` | Kênh mà hành động này ghi: bảy khớp `armLeft / armRight / legLeft / legRight / torso / head / stretch`, `face` (nét mặt, không có góc) và `hand` (bàn tay người 3D) — [Bàn tay](#bàn-tay). Bỏ trống thì suy ra từ các mốc |
+| `mask` | Kênh mà hành động này ghi: tám khớp `armLeft / armRight / legLeft / legRight / torso / head / stretch / shoulders`, `face` (nét mặt, không có góc) và `hand` (bàn tay người 3D) — [Bàn tay](#bàn-tay). Bỏ trống thì suy ra từ các mốc |
 | `keys[].t` | **Tỉ lệ chu kỳ, không phải giây.** Tăng dần trong `[0, 1]` |
-| `keys[].pose` | Tên một pose trong thư viện, hoặc object chỉ đè vài khớp. Tay ba số `[vai, khuỷu, cổ tay]`, chân hai số `[hông, gối]`, `head` ba số (số nào `null` là không ghi góc ấy — [Đầu và nét mặt](#đầu-và-nét-mặt)), `torso` một số, `stretch` bốn hoặc tám số — [Vươn chi](#vươn-chi). Tay thêm được số dang thứ tư, chân số dang thứ ba, `torso` thành `[cúi, nghiêng]` — [Dang và nghiêng ngang](#dang-và-nghiêng-ngang); tay thêm số xoắn vai thứ năm — [Xoắn tay](#xoắn-tay) |
+| `keys[].pose` | Tên một pose trong thư viện, hoặc object chỉ đè vài khớp. Tay ba số `[vai, khuỷu, cổ tay]`, chân hai số `[hông, gối]`, `head` ba số (số nào `null` là không ghi góc ấy — [Đầu và nét mặt](#đầu-và-nét-mặt)), `torso` một số, `stretch` bốn hoặc tám số — [Vươn chi](#vươn-chi). Tay thêm được số dang thứ tư, chân số dang thứ ba, `torso` thành `[cúi, nghiêng]` — [Dang và nghiêng ngang](#dang-và-nghiêng-ngang); tay thêm số xoắn vai thứ năm — [Xoắn tay](#xoắn-tay); `shoulders` hai số nâng vai `[trái, phải]` — [Nâng vai](#nâng-vai) |
 | `keys[].reach` | Đích cổ tay hệ thân cho `armRight` / `armLeft`: `{ "at": [tiến, y, ra ngoài], "elbow"?: [...] }`. Người 3D giải IK hai đoạn; mốc không ghi góc kênh ấy thì kênh nhận góc suy từ đích — [Đích bàn tay](#đích-bàn-tay) |
 | `keys[].ease` | Áp cho đoạn **từ mốc này tới mốc sau**, mặc định `linear`: `linear` đều; `smooth` chậm vào chậm ra (`smoothstep`, cùng đường với đoạn hoà) — vận tốc về `0` ở mọi mốc nên mốc giữa nhìn khựng; `auto` bậc ba đơn điệu, liền vận tốc qua mốc giữa của chuỗi mốc `auto`, không vọt; `bezier` theo `keys[].bezier`; `spring` vọt qua rồi nảy về. Xem [Đường giữa hai mốc](#đường-giữa-hai-mốc) |
 | `keys[].bezier` | `[x1, y1, x2, y2]` của `cubic-bezier` CSS, bốn số trong `[0, 1]` nên không vọt; chỉ ăn khi `ease: "bezier"`, bỏ trống là `[0.42, 0, 0.58, 1]` |
@@ -1258,6 +1258,22 @@ Ba góc quay tay của người 3D quanh chính nó, cho vẫy tay, ngửa tay, 
   ([Hướng lòng tay theo ý](#hướng-lòng-tay-theo-ý)), còn `turn` thô thì đổi xong đọc hướng lòng tay bằng số —
   [Hướng lòng bàn tay](#hướng-lòng-bàn-tay).
 - `figure3d` dựng xoắn vai.
+
+### Nâng vai
+
+Kênh `shoulders` của `keys[].pose`: hai số `[trái, phải]`, đơn vị rig ở `height = 1` (nhân `rig.height`), dương là
+nâng, trong `−10..20`; vắng là `0`. Chỉ người 3D đọc, không cần `authoredAt: "side"`.
+
+- **Gốc tay dời theo trục thân**: khớp vai lên đúng bấy nhiêu, cả cánh tay, bàn tay, đồ cầm, món treo vai đi theo;
+  góc tay giữ nguyên. Tay theo đích (`reach`, `world.hands`) giải IK từ gốc đã nâng. `actJoints` và mốc `shoulder` cùng
+  dời (`shoulderLift` của lõi).
+- **Thân áo kéo theo bằng trọng số mềm** (`liftShoulders`, `SHOULDER_PULL`): đủ từ `8` dưới gốc tay trở lên, nhạt hết
+  ở `38` dưới; theo ngang thì không trong `0,3` lần nửa rộng vai (cổ, cổ áo đứng yên), đủ từ `0,75` lần. Mọi lưới dưới
+  thân (thân áo, cổ áo, khăn vắt vai) theo cùng trọng số; socket ngực và váy không theo. Người nền `lod: "low"` chỉ dời
+  gốc tay.
+- **Kênh riêng, không thuộc tay**: hành động chỉ ghi `shoulders` chồng lên track tay, thân, ngồi mà không xoá gì của
+  chúng. Soi gương đổi hai số cho nhau. Bộ sinh không ghi kênh này.
+- **Biên độ**: nhún vai rõ `10–14`, rụt vai sợ `14–18`, rung vai khi cười `3–6` mỗi nhịp; vai hạ (xuôi vai, mệt) `−4..−8`.
 
 ### Bàn tay
 

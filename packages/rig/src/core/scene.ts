@@ -7002,6 +7002,7 @@ function mirrorPartial(p: Partial<Pose>): Partial<Pose> {
   };
   if (p.lean !== undefined) out.lean = -p.lean;
   if (p.head) out.head = [-p.head[0], -p.head[1], p.head[2]];
+  if (p.shoulders) out.shoulders = [p.shoulders[1], p.shoulders[0]];
   if (out.ar || out.al) out.mirror = true;
   return out;
 }

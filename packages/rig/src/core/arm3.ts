@@ -518,6 +518,8 @@ export interface PoseIn {
   lean?: number;
   head: readonly number[];
   stretch: readonly number[];
+  /** Nâng vai `[trái, phải]` (`Pose.shoulders`) */
+  shoulders?: readonly number[];
   lift?: Partial<Record<Limb3, boolean>>;
   reach?: Partial<Record<"al" | "ar", ReachIn>>;
   hand?: Partial<Record<"al" | "ar", readonly number[]>>;
@@ -527,6 +529,10 @@ export interface PoseIn {
 }
 
 const num = (v: number | undefined) => (Number.isFinite(v) ? (v as number) : 0);
+
+/** Gốc tay bên `side` (`-1` phải) dời lên theo trục thân bấy nhiêu (three) theo `pose.shoulders`. docs/01-rig.md#nâng-vai */
+export const shoulderLift = (P: Pick<PoseIn, "shoulders">, side: number, height: number) =>
+  (num(P.shoulders?.[side === -1 ? 1 : 0]) * height) / 100;
 
 /**
  * Góc `[gốc, giữa, dang]` (độ) người 3D vẽ cho một kênh tay chân: kênh nâng (`pose.lift`) đọc góc soạn
@@ -924,7 +930,8 @@ export function markAt(
       break;
     case "shoulder": {
       const cap = T.roots.room ? T.roots.room.cap / 100 : (BONES3.limb * T.w.sleeve) / 10;
-      p = at(T.hips, T.Rs, [sd * T.roots.shoulder[0], T.roots.shoulder[1] + cap, 0]);
+      const up = shoulderLift(T.P, sd, T.c.rig.height);
+      p = at(T.hips, T.Rs, [sd * T.roots.shoulder[0], T.roots.shoulder[1] + cap + up, 0]);
       R = T.Rs;
       break;
     }

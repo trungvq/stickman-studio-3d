@@ -53,7 +53,7 @@ import {
 import { DEFAULT_IDLE, idlePose } from "./idle";
 import { DEFAULT_WALK, WALK_CYCLE_SECONDS, walkPose } from "./walk";
 /** Bump khi đổi hình dạng JSON hành động; `migrateAction` phải có nhánh tương ứng. */
-export const ACTION_VERSION = 22;
+export const ACTION_VERSION = 23;
 
 /** Kênh khớp: thứ có số trong `Pose`; `stretch` là hệ số dài chi, không phải góc */
 export const JOINT_CHANNELS = [
@@ -64,6 +64,7 @@ export const JOINT_CHANNELS = [
   "torso",
   "head",
   "stretch",
+  "shoulders",
 ] as const;
 export type JointChannel = (typeof JOINT_CHANNELS)[number];
 
@@ -74,8 +75,8 @@ export type JointChannel = (typeof JOINT_CHANNELS)[number];
 export const CHANNELS = [...JOINT_CHANNELS, "face", "hand"] as const;
 export type Channel = (typeof CHANNELS)[number];
 
-/** Bộ sinh chưa cái nào chạm tới đầu, nên mặc định chúng không ghi kênh `head` */
-export const GEN_CHANNELS = JOINT_CHANNELS.filter((c) => c !== "head");
+/** Bộ sinh chưa cái nào chạm tới đầu hay nâng vai, nên mặc định chúng không ghi kênh `head`, `shoulders` */
+export const GEN_CHANNELS = JOINT_CHANNELS.filter((c) => c !== "head" && c !== "shoulders");
 
 /** Hình dạng đường hoà và của `ease: "smooth"`. Một chỗ duy nhất, để studio và Remotion không lệch nhau. */
 export const smoothstep = (u: number) => u * u * (3 - 2 * u);
@@ -144,6 +145,7 @@ export const CHANNEL_LABELS: Record<Channel, string> = {
   torso: "thân",
   head: "đầu",
   stretch: "vươn",
+  shoulders: "nâng vai",
   face: "mặt",
   hand: "bàn tay",
 };
@@ -159,6 +161,7 @@ export const CHANNEL_PARTS = {
   legRight: ["hông", "gối", "dang"],
   torso: ["cúi", "nghiêng"],
   head: ["nghiêng", "lắc", "gật"],
+  shoulders: ["vai trái", "vai phải"],
 } as const satisfies Partial<Record<JointChannel, readonly string[]>>;
 
 const limb = z.tuple([z.number(), z.number()]);
@@ -178,6 +181,12 @@ const torso = z.union([z.number(), z.tuple([z.number(), z.number()])]);
 const headPart = z.number().nullable();
 const headAngles = z.tuple([headPart, headPart, headPart]);
 const factor = z.number().positive();
+/**
+ * Nâng vai `[trái, phải]`: gốc tay dời lên theo trục thân, đơn vị rig ở `height = 1`, dương lên; vùng vai của thân áo kéo
+ * theo. Chỉ người 3D đọc. docs/01-rig.md#nâng-vai
+ */
+const shoulderLift = z.number().min(-10).max(20);
+const shoulders = z.tuple([shoulderLift, shoulderLift]);
 /**
  * Hệ số dài chi, `1` là chuẩn: bốn số `[tay trái, tay phải, chân trái, chân phải]` cho cả hai đoạn, hoặc
  * tám số từng đoạn, đoạn gốc trước. docs/01-rig.md#vươn-chi
@@ -199,6 +208,7 @@ export const PoseDeltaSchema = z.strictObject({
   torso: torso.optional(),
   head: headAngles.optional(),
   stretch: stretch.optional(),
+  shoulders: shoulders.optional(),
 });
 
 export type PoseDelta = z.infer<typeof PoseDeltaSchema>;
@@ -212,6 +222,7 @@ export const poseDelta = (p: Pose): Required<PoseDelta> => ({
   torso: p.lean ? [p.torso, p.lean] : p.torso,
   head: p.head,
   stretch: stretchJson(p.stretch),
+  shoulders: p.shoulders ? [p.shoulders[0], p.shoulders[1]] : [0, 0],
 });
 
 /** Góc cúi của kênh `torso` trong JSON, bỏ nghiêng ngang */
@@ -233,6 +244,7 @@ export const deltaPose = (d: PoseDelta): Partial<Pose> => {
   }
   if (d.head) o.head = d.head.map((v) => v ?? NaN) as HeadPose;
   if (d.stretch) o.stretch = stretchSegs(d.stretch);
+  if (d.shoulders) o.shoulders = [...d.shoulders];
   return o;
 };
 
@@ -528,6 +540,7 @@ export function migrateAction(json: unknown): unknown {
   // v18 → v19 `keys[].reach` nhận mốc thân (`to`) và điểm bàn tay (`point`), `keys[].hand` nhận `palm` / `fingers`, sáu dáng tay mới; file cũ không dùng, không phải viết gì
   // v19 → v20 thêm `ease: "auto"`, `ease: "bezier"` và `keys[].bezier`; file cũ không dùng, không phải viết gì
   // v21 → v22 thêm `keys[].face.look`; thiếu là mắt nhìn thẳng, không phải viết gì
+  // v22 → v23 thêm kênh `shoulders` (nâng vai); thiếu là vai ở chỗ nghỉ, không phải viết gì
   // v4 → v5 tay thành ba số; file cũ cầm đồ thẳng trục cẳng tay, tức cổ tay 0
   if (from < 5)
     for (const k of (o.keys ?? []) as Record<string, unknown>[]) {

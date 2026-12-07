@@ -9,6 +9,7 @@ import {
   BONES3,
   handAt,
   markAt,
+  shoulderLift,
   TURN_MAX,
   trunk3,
   twoBone3,
@@ -127,6 +128,7 @@ export {
   markShape,
   openLength,
   roots3,
+  shoulderLift,
   SLEEVE_EASE,
   sleeveGrow,
   SPLAY3,
@@ -293,7 +295,11 @@ function arm3(T: Trunk3, P: PoseIn, hands: ActHands | undefined, side: number) {
   const ch = isRight ? "ar" : "al";
   const [a, b, sp] = actAngles(P, ch, false);
   const [twist, dev] = actTwist(P, ch);
-  const sh = at(T.hips, T.Rs, [side * roots.shoulder[0], roots.shoulder[1], 0]);
+  const sh = at(T.hips, T.Rs, [
+    side * roots.shoulder[0],
+    roots.shoulder[1] + shoulderLift(P, side, T.c.rig.height),
+    0,
+  ]);
   // Euler 'ZXY' của vai: dang · gập · xoắn quanh chính cánh tay
   const Rsh = mm(T.Rs, mm(mm(rz(side * (roots.splay + sp * D)), rx(-a * D)), ry(side * twist * D)));
   const l1 = B.upperArm * (st[isRight ? 2 : 0] ?? 1);

@@ -85,6 +85,8 @@ export interface Pose {
   lean?: number;
   head: HeadPose;
   stretch: Stretch;
+  /** Nâng vai `[trái, phải]`, đơn vị rig ở `height = 1`, dương lên; chỉ người 3D đọc, vắng là `0`. docs/01-rig.md#nâng-vai */
+  shoulders?: readonly [number, number];
   /** Chỉ người 3D đọc; hành động `authoredAt: "side"` ghi. docs/01-rig.md#người-3d */
   lift?: Lift;
   /** Đích cổ tay hệ thân; người 3D giải IK tới đây, kênh tay của `pose` mang góc suy từ đích */

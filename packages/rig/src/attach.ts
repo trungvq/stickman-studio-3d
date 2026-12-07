@@ -452,13 +452,19 @@ const columnProbe = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ side
 function shoulderTop(fig: Figure, side: Side): THREE.Vector3 {
   const memo = shoulderMemo.get(fig) ?? {};
   shoulderMemo.set(fig, memo);
-  const hit = memo[side];
-  if (hit) return hit;
-  const sh = fig.arms[side].shoulder, r = limbR(sh);
-  const x = sh.position.x + side * r * SHOULDER_OUT, z = sh.position.z;
-  let y = sh.position.y + r * Math.sqrt(1 - SHOULDER_OUT ** 2);
-  for (const mesh of shells(fig)) y = Math.max(y, columnHits(mesh, x, z, sh.position.y + r + 5)[0] ?? -Infinity);
-  return (memo[side] = new THREE.Vector3(x, y, z));
+  const sh = fig.arms[side].shoulder, rest = (sh.userData.rest as number | undefined) ?? sh.position.y;
+  // đo một lần ở vai nghỉ (lưới thân chưa kéo), vai nâng (`liftShoulders`) thì dời theo gốc tay
+  const lift = sh.position.y - rest;
+  let hit = memo[side];
+  if (!hit) {
+    const r = limbR(sh);
+    const x = sh.position.x + side * r * SHOULDER_OUT, z = sh.position.z;
+    let y = rest + r * Math.sqrt(1 - SHOULDER_OUT ** 2);
+    if (!lift) for (const mesh of shells(fig)) y = Math.max(y, columnHits(mesh, x, z, rest + r + 5)[0] ?? -Infinity);
+    hit = new THREE.Vector3(x, y, z);
+    if (!lift) memo[side] = hit;
+  }
+  return lift ? hit.clone().setY(hit.y + lift) : hit;
 }
 
 /** Lưới cột dọc của vỏ thân (hệ thân): mỗi cột là các khoảng `[dưới, trên]` nằm trong vỏ */

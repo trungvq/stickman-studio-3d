@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { actAim, actAngles, actHand, actReach, actTwist, armFrame, needsSolve, plainActing, type ActFrame } from './core/act3';
+import { actAim, actAngles, actHand, actReach, actTwist, armFrame, needsSolve, plainActing, shoulderLift, type ActFrame } from './core/act3';
 import { blinkAt } from './core/face';
 import type { Aim, ReachTerm } from './core/bodyMark';
 import type { V3 } from './core/lens';
 import type { BrowKind, EyeKind, MouthKind } from './core/types';
 import { toThree, type Vec3 } from './khoi';
-import { bendNeck, fitSkirt, hangJewelry, type Figure, type Side } from './stickman';
+import { bendNeck, fitSkirt, hangJewelry, liftShoulders, type Figure, type Side } from './stickman';
 import { poseHand } from './human';
 
 // Diễn theo tư thế đã lấy mẫu của lõi (`sceneAt`, docs/01-rig.md#người-3d): package không đọc JSON hành
@@ -30,6 +30,8 @@ export interface ActPose {
   head: readonly number[];
   /** `[tay trái ×2, tay phải ×2, chân trái ×2, chân phải ×2]` */
   stretch: readonly number[];
+  /** Nâng vai `[trái, phải]`, rig ở `height = 1`, dương lên */
+  shoulders?: readonly number[];
   lift?: Partial<Record<Limb, boolean>>;
   reach?: Partial<Record<'al' | 'ar', ActReach>>;
   /** Bàn tay theo `HAND_DOF` của lõi: xoay cẳng tay, gập cổ tay, góc ngón */
@@ -168,6 +170,8 @@ function placePose(p: Figure, sp0: Acting, t?: number) {
   p.root.updateMatrixWorld(true);
   fitSkirt(p);
   hangJewelry(p);
+  liftShoulders(p, { [-1]: shoulderLift(P, -1, p.bones.height), [1]: shoulderLift(P, 1, p.bones.height) } as Record<Side, number>);
+  for (const s of [-1, 1] as const) p.arms[s].shoulder.updateMatrixWorld(true);
   reachArm(p, -1, P.reach?.ar, W?.hands?.right);
   reachArm(p, 1, P.reach?.al, W?.hands?.left);
 

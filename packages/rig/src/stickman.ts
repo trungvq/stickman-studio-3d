@@ -97,6 +97,8 @@ export interface Figure {
   splay: number;
   /** Số đo nhân vật cho `resolveActing` của lõi: `act` giải đích theo mốc thân và lòng tay theo ý định trên chính người này */
   body: ActCharacter;
+  /** Lưới dưới thân đang kéo theo vai nâng (`liftShoulders`): đỉnh gốc và `version` của thuộc tính lúc ghi lần cuối */
+  lifted?: Map<THREE.BufferGeometry, { rest: Float32Array; version: number }>;
 }
 
 /** `low`: người nền rẻ — ít mặt lưới, gộp khối tĩnh theo vật liệu, nét mặt đứng yên dùng chung texture, không chớp mắt */
@@ -362,6 +364,7 @@ const ARM_INK_U = [0.06, 0.2] as const;
 
 function arm(parent: THREE.Object3D, side: Side, x: number, y: number, B: Bones3): Arm {
   const shoulder = joint(parent, side * x, y, 0);
+  shoulder.userData.rest = y;
   const [u0, u1] = ARM_INK_U.map((f) => f * B.upperArm);
   const upper = limb(B.upperArm, q.arm), fore = limb(B.foreArm);
   upper.userData.inkU = [0, u0, u1];
@@ -576,6 +579,64 @@ export function hangJewelry(p: Figure) {
     g.quaternion.copy(q);
     g.updateMatrixWorld(true);
   }
+}
+
+/**
+ * Vùng vai kéo theo gốc tay nâng (`liftShoulders`), three ở `height = 1` nhân `Bones3.height`: đủ từ `full` dưới gốc tay
+ * trở lên, nhạt hết ở `fade` dưới; ngang thì không ở trong `neck` lần nửa rộng vai (cổ, cổ áo), đủ từ `wide`
+ */
+const SHOULDER_PULL = { full: 0.08, fade: 0.38, neck: 0.3, wide: 0.75 } as const;
+const mPull = new THREE.Matrix4(), m3Pull = new THREE.Matrix3(), vPull = new THREE.Vector3(), dPull = new THREE.Vector3();
+const ss01 = (u: number) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+
+/**
+ * Nâng vai: gốc tay bên `side` dời lên `up[side]` (three, hệ thân) theo trục thân; mọi lưới dưới thân trừ khớp con, socket
+ * ngực, váy (thân áo, cổ áo, khăn vắt vai) kéo theo bằng trọng số mềm của `SHOULDER_PULL` — vai và đỉnh nách đi trọn với
+ * gốc tay, ngực, cổ đứng yên. Lưới bị ghi lại từ chỗ khác (vạt áo gập theo đùi) thì lấy đó làm hình gốc. `act` gọi sau
+ * `fitSkirt`, trước khi giải đích tay; người nền `lod` `low` (lưới đã gộp) chỉ dời gốc tay
+ */
+export function liftShoulders(p: Figure, up: Record<Side, number>) {
+  for (const s of SIDES) {
+    const sh = p.arms[s].shoulder;
+    sh.position.y = (sh.userData.rest as number) + up[s];
+  }
+  const on = up[-1] !== 0 || up[1] !== 0;
+  if (p.lod === 'low' || (!on && !p.lifted)) return;
+  const lifted = (p.lifted ??= new Map());
+  const B = p.bones, h = B.height;
+  const sx = Math.abs(p.arms[1].shoulder.position.x), sy = p.arms[1].shoulder.userData.rest as number;
+  const skip = new Set<THREE.Object3D>([p.sockets.chest, ...(p.skirt ? [p.skirt.group] : [])]);
+  const seen = new Set<THREE.BufferGeometry>();
+  const visit = (o: THREE.Object3D, rel: THREE.Matrix4) => {
+    for (const c of o.children) {
+      if (c.userData.joint || skip.has(c)) continue;
+      const m = rel.clone().multiply(c.matrix);
+      const g = (c as THREE.Mesh).isMesh ? (c as THREE.Mesh).geometry : undefined;
+      const pos = g?.attributes.position as THREE.BufferAttribute | undefined;
+      if (g && pos && !seen.has(g)) {
+        seen.add(g);
+        let rec = lifted.get(g);
+        if (!rec || rec.version !== pos.version) lifted.set(g, (rec = { rest: Float32Array.from(pos.array as ArrayLike<number>), version: -1 }));
+        // dời trong hệ thân là (0, dy, 0): về hệ lưới bằng nghịch đảo phần tuyến tính
+        m3Pull.setFromMatrix4(m).invert();
+        const a = rec.rest;
+        for (let i = 0; i < pos.count; i++) {
+          vPull.fromArray(a, 3 * i).applyMatrix4(m);
+          const side = vPull.x < 0 ? -1 : 1, dy = up[side];
+          const w = dy && ss01((Math.abs(vPull.x) - SHOULDER_PULL.neck * sx) / ((SHOULDER_PULL.wide - SHOULDER_PULL.neck) * sx)) * ss01((vPull.y - (sy - SHOULDER_PULL.fade * h)) / ((SHOULDER_PULL.fade - SHOULDER_PULL.full) * h));
+          if (w) {
+            dPull.set(0, dy * w, 0).applyMatrix3(m3Pull);
+            pos.setXYZ(i, a[3 * i] + dPull.x, a[3 * i + 1] + dPull.y, a[3 * i + 2] + dPull.z);
+          } else pos.setXYZ(i, a[3 * i], a[3 * i + 1], a[3 * i + 2]);
+        }
+        pos.needsUpdate = true;
+        rec.version = pos.version;
+      }
+      visit(c, m);
+    }
+  };
+  visit(p.spine, mPull.identity());
+  if (!on) p.lifted = undefined;
 }
 
 const qInv = new THREE.Quaternion(), qLow = new THREE.Quaternion(), eLow = new THREE.Euler();

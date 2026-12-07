@@ -16,8 +16,9 @@ const BLEND_RATE = 400;
 export const BLEND_MIN = 0.12;
 export const BLEND_MAX = 0.4;
 
-/** Kênh mang một dãy số; tay ba hay bốn số, chân hai hay ba, `head` ba, `stretch` tám hệ số */
-const VECTORS = ["al", "ar", "ll", "lr", "head", "stretch"] as const;
+/** Kênh mang một dãy số; tay ba hay bốn số, chân hai hay ba, `head` ba, `stretch` tám hệ số, `shoulders` hai */
+const VECTORS = ["al", "ar", "ll", "lr", "head", "stretch", "shoulders"] as const;
+const SHOULDERS_REST = [0, 0] as const;
 
 /**
  * Đi qua từng kênh của hai bên, bên nào không ghi thì lấy `base`; `stretch` xét theo từng chi, `head`
@@ -34,7 +35,10 @@ function eachChannel(
     if (!from[k] && !to[k]) continue;
     if (k === "stretch") vec(k, stretchOver(base.stretch, from), stretchOver(base.stretch, to));
     else if (k === "head") vec(k, headOver(base.head, from), headOver(base.head, to));
-    else vec(k, from[k] ?? base[k], to[k] ?? base[k]);
+    else if (k === "shoulders") {
+      const under = base.shoulders ?? SHOULDERS_REST;
+      vec(k, from.shoulders ?? under, to.shoulders ?? under);
+    } else vec(k, from[k] ?? base[k], to[k] ?? base[k]);
   }
   const bent = (p: Partial<Pose>) =>
     p.torso !== undefined ? [p.torso, p.lean ?? 0] : [base.torso, base.lean ?? 0];

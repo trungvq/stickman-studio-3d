@@ -76,6 +76,7 @@ describe('actJoints', () => {
             torso: ang(30), lean: ang(30), head: [ang(20), ang(40), ang(20)],
             stretch: Array.from({ length: 8 }, () => 0.8 + r() * 0.4),
             lift, ...(reach && { reach }), ...(r() < 0.7 && { hand: { ar: hand(), ...(r() < 0.5 && { al: hand() }) } }),
+            ...(r() < 0.5 && { shoulders: [ang(10), ang(10)] }),
           },
           world: { hip: [ang(400), -200 + ang(40), ang(400)], yaw: ang(Math.PI), s: 0.8 + r() * 0.5, seated, ...(hands && { hands }) },
           mouth: 'closed', brow: 'neutral', eyes: 'open',
