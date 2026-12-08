@@ -54,15 +54,26 @@ const chain = (root: Pt, a: readonly number[], l1: number, l2: number): Pt[] => 
 
 /**
  * Hai bàn chân `[trái, phải]` so với tâm hông, bỏ bề ngang hông vì nó là hằng số. `spread` là của
- * người 3D: chân nâng dang ra thì bàn chân lên theo `cos` góc dang, như `act` dựng.
+ * người 3D: chân nâng xoay đùi thì ống chân quay quanh trục đùi, dang ra thì cả chân quay quanh trục tiến, như `act` dựng.
  */
 export function feet(P: Pose, height: number, spread = false): [Pt, Pt] {
   const thigh = RIG.thigh * height;
   const shin = RIG.shin * height;
   const s = P.stretch;
   const foot = (ch: "ll" | "lr", l1: number, l2: number): Pt => {
-    const [x, y] = chain([0, 0], P[ch], l1, l2)[2];
-    return spread && P.lift?.[ch] ? [x, y * Math.cos((P[ch][2] ?? 0) * D)] : [x, y];
+    const [, k, f] = chain([0, 0], P[ch], l1, l2);
+    if (!spread || !P.lift?.[ch]) return f;
+    // ống chân quay quanh trục đùi (`twisted` của figure3d, phía ngoài `+`), rồi cả chân dang quanh trục tiến
+    const th = -(P[ch][3] ?? 0) * D;
+    const n = Math.hypot(k[0], k[1]) || 1;
+    const u = [k[0] / n, k[1] / n];
+    const v = [f[0] - k[0], f[1] - k[1]];
+    const along = u[0] * v[0] + u[1] * v[1];
+    const x = k[0] + u[0] * along + (v[0] - u[0] * along) * Math.cos(th);
+    const y = k[1] + u[1] * along + (v[1] - u[1] * along) * Math.cos(th);
+    const z = (u[0] * v[1] - u[1] * v[0]) * Math.sin(th);
+    const sp = (P[ch][2] ?? 0) * D;
+    return [x, y * Math.cos(sp) - z * Math.sin(sp)];
   };
   return [foot("ll", thigh * s[4], shin * s[5]), foot("lr", thigh * s[6], shin * s[7])];
 }

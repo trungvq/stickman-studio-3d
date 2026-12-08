@@ -447,8 +447,9 @@ export function rigElbowBody(Rr: M3, side: number, d: readonly number[]): V3 {
   return [v[2], -v[1], side * v[0]];
 }
 
-/** Hông `Rr` (three) của người 3D quay `yaw` (radian, như `World.yaw`): khung của `ActFrame` */
-export const yawFrame = (yaw: number): M3 => rotY(Math.PI / 2 - yaw);
+/** Hông `Rr` (three) của người 3D quay `yaw`, ngả nằm `lie` (radian, như `World`): khung của `ActFrame` */
+export const yawFrame = (yaw: number, lie = 0): M3 =>
+  lie ? matMul(rotY(Math.PI / 2 - yaw), rotX(-lie)) : rotY(Math.PI / 2 - yaw);
 
 /** `φ` (độ) của hướng khuỷu `elbow` chiếu lên vòng quanh trục vai → `Wp`: `φ₀` của `evalPhi` */
 export function phiToward(inp: ArmInput, Wp: V3, elbow: ElbowDir): number {

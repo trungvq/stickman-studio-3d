@@ -687,8 +687,8 @@ pnpm exec stickman gen sit --scene t02-s04 --cast khach --hands fold --top left 
 | Cờ | Làm gì |
 |---|---|
 | `--scene <id>`, `--cast <id>`, `--at <giây>` | Cảnh, người ngồi, giây clip bắt đầu (mặc định `0`). Người phải đang ngồi ở giây ấy (`world.sit` hay mốc `sit` của `path`) suốt một nhịp; điểm ngồi (`at` của chỗ ngồi: điểm trên mặt ngồi dưới khớp hông), hướng, `world.s`, `height` và `body3()` của nhân vật lấy từ cảnh |
-| `--legs <kiểu>` | `square` (mặc định) vuông góc, ống chân đứng; `bent` co, bàn chân lùi dưới mép ghế, ống chân ngả sau `34°`, gót nhấc; `straight` duỗi, cẳng chân đưa ra trước `42°`, gót trên sàn; `staggered` so le — một chân co, một chân duỗi |
-| `--tuck right \| left` | Chân co của `staggered`, chân phải hay trái của người: mặc định `left` (chân trái co dưới ghế, chân phải duỗi ra trước). Cảnh nhìn ngang hay 3/4 muốn thấy cả hai chân thì chọn chân co là chân xa ống kính. Đi với kiểu chân khác là lỗi |
+| `--legs <kiểu>` | `square` (mặc định) vuông góc, ống chân đứng; `bent` co, bàn chân lùi dưới mép ghế, ống chân ngả sau `34°`, gót nhấc; `straight` duỗi, cẳng chân đưa ra trước `42°`, gót trên sàn; `staggered` so le — một chân co, một chân duỗi; `cross` vắt chân — đùi chân trên gác lên đùi chân dưới gần gối, ống chân trên thõng chéo |
+| `--tuck right \| left` | Chân co của `staggered`, chân phải hay trái của người: mặc định `left` (chân trái co dưới ghế, chân phải duỗi ra trước). Cảnh nhìn ngang hay 3/4 muốn thấy cả hai chân thì chọn chân co là chân xa ống kính. Với `cross` là chân gác lên (mặc định `right`). Đi với kiểu chân khác là lỗi |
 | `--feet free \| floor` | `free` (mặc định): đế giày chạm sàn hay để chân nếu với tới, không thì chân `square` thõng (kiểu khác là lỗi); `floor`: bắt buộc chạm, không được là lỗi nói vì sao (đùi lún mép trước mặt ngồi, hay ngoài tầm kiểu chân) kèm gợi ý. Hông không bao giờ dời |
 | `--back <kiểu>` | `upright` (mặc định) thân `3°`; `recline` tựa ra sau — có lưng ghế (của chính ghế hay `--backrest`) thì ngả tới khi lưng cách mặt trước lưng ghế `0,5` (mặt nghiêng chứa `from → to`, trong `−24…−4°`), không thì `−12°` kèm cảnh báo (không gì đỡ lưng); `forward` nghiêng về trước `16°`. Ngả, nghiêng thì đầu gật bù phần góc thân (mắt vẫn nhìn ra trước) và hành động ghi thêm `head` |
 | `--hands <kiểu>` | `thighs` (mặc định) lòng tay úp trên đùi (mốc `thigh`, dời về phía gối theo kiểu lưng và hạ theo mặt đùi dốc; lòng tay áp mặt trên đùi từng bên — chân so le hai đùi khác góc —, ra ngoài đỉnh đùi thì nghiêng theo mặt cong; tay không với tới thì lùi về phía hông; cẳng tay lấn bụng quá nửa `PIERCE_TOL` thì lòng tay dời ra ngoài đùi tới `16`, chỉ tới chỗ hai tay còn với tới); `table` hai tay úp trên mặt bàn (bàn trước mặt hay `--table`) — giữa lòng tay ghim trước vai (khép vào `0,8` bề rộng vai, cánh tay lấn ngực thì dang ra), vào trong mép gần `14` rồi xa thêm tới khi khuỷu cao hơn cổ tay, đứng yên trên mặt suốt nhịp thở; khuỷu gập dưới `ELBOW_BEND` `40°` (tay duỗi chống bàn) thì lùi về sát mép tới `6`, vẫn dưới là lỗi kèm khoảng dời bàn hay ghế cho khuỷu gập đủ; `armrest` khuỷu và cẳng tay trên tay vịn (hai tay vịn của chính ghế hay `--armrest`, [13](13-vai-tro-do.md#34-armrest--tay-vịn)) — khuỷu cách vai đúng cánh tay trên, ở chỗ tự nhiên trước vai, cẳng tay nằm dọc tay vịn (khuỷu gần đầu trước thì cẳng tay xoay vào trong), bàn tay thả úp, ra khỏi tay vịn thì buông xuống; `fold` hai bàn tay chồng trước bụng dưới: tay dưới `flat` hờ, ngón vào đường giữa, tay trên áp lòng lên `otherBack` của tay dưới; khuỷu mở, được lệch qua mép ngoài tới `0,5` bán kính khuỷu. Không tìm được tiếp xúc tay trong `2 · s`, khe khuỷu với chỗ tì quá `2 · s` hay lấn thân quá `2 · s` thì lỗi |
@@ -721,6 +721,16 @@ cận dưới là góc đùi chúi tới khi mặt dưới đùi lún mép trư�
 `--feet free`. Chân so le: mỗi chân thử kiểu của nó; một chân không chạm được thì về vuông (dòng in ghi "chân trái về vuông:
 kiểu `bent` không chạm …"), cả hai không được thì lỗi. Chỉ chân vuông **thõng**: `--feet free` mà mặt ngồi cao quá thì đùi
 nằm trên mặt ngồi (vừa chạm mép trước), ống chân đứng mà không cắt mép trước, bàn chân hở trên mặt đỡ (dòng in ghi khe).
+Vắt chân (`cross`): chân dưới giải như chân vuông rồi xoay vào trong `18°`; gối chân trên ra ngoài gối dưới `0,3` bề dày gối,
+đặt cao vừa cho mặt dưới đùi trên từ nửa đùi tới gối áp mặt trên đùi dưới (đùi đo như người 3D vẽ: ống thon `CLAD_TAPER`
+theo `trouserWidth`, uốn theo `limbCurve`; khe không quá `0,5 · s`) — hai đùi gặp nhau thành một quãng dài nên giữa quãng
+lún như thịt ép, sâu nhất `6 · s`, quá thì gối nâng cho vừa (dòng in ghi khe ở gối và chỗ lún sâu nhất; `check --only clash`
+báo hai đùi chèn nhau là chủ ý); ống chân trên chọn hướng gần ra trước nhất mà bắp chân chỉ tì gối, ống chân dưới, không cắt
+mép trước mặt ngồi —
+góc chân ghi bốn số `[hông, gối, dang, xoay đùi]` ([01](01-rig.md#dang-và-nghiêng-ngang)); `--hands thighs` thì hai lòng
+tay úp lên đùi chân trên (tay bên chân dưới gần gối, mốc `knee` bên kia, không với tới hay duỗi gần hết tầm thì lùi về phía hông, vẫn không được —
+tựa sau xa — thì úp trên đùi mình), cẳng tay lấn
+bụng thì tay kia dời về phía gối.
 Khe dưới `DANGLE_MIN` `6 · s` trông như hụt chân: lệnh thử các góc ống chân trong tầm cho hở thêm; vẫn không được thì giữ
 khe kèm cảnh báo. `--feet free` cho chân vuông thõng khi thanh để chân hẹp không nằm dưới bàn chân; khe đo tới
 `world.floor`. Không có góc ống chân qua mép thì lỗi, không dời hông. Chân không chạm được (trừ chân vuông thõng) hay ghế

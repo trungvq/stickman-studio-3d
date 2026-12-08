@@ -1429,7 +1429,9 @@ function worldAt(rt, t, { world, tol, unknown, ids }) {
     const m = rt.cast.find((x) => x.id === id);
     if (!m?.world) return;
     const sp = rig.sceneAt(rt, id, t, rt.heights[id] ?? 1, rt.bodies[id]);
-    return sp.world && !sp.world.seated ? { y: -sp.world.floor * U, s: sp.world.s } : undefined;
+    return sp.world && !sp.world.seated && sp.world.floor !== undefined
+      ? { y: -sp.world.floor * U, s: sp.world.s }
+      : undefined;
   };
   const hits = collide(figures, cols, { slack: tol * U, unknown })
     .filter(inView)

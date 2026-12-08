@@ -58,8 +58,8 @@ Góc tính bằng độ, trong hệ toạ độ **cục bộ của nhân vật**
 - Khớp con (khuỷu, gối) đo **tương đối** so với khớp cha
 - Chân là hai số `[hông, gối]`; **tay là ba số `[vai, khuỷu, cổ tay]`**
 - Chân có thể thêm số thứ ba, tay số thứ tư: **góc dang** sang ngang, chỉ người 3D đọc —
-  [Dang và nghiêng ngang](#dang-và-nghiêng-ngang); tay thêm số thứ năm: **xoắn vai**, cũng chỉ người
-  3D đọc — [Xoắn tay](#xoắn-tay)
+  [Dang và nghiêng ngang](#dang-và-nghiêng-ngang); chân thêm số thứ tư: **xoay đùi** (cùng mục); tay thêm số thứ năm:
+  **xoắn vai**, cũng chỉ người 3D đọc — [Xoắn tay](#xoắn-tay)
 
 **Cổ tay lệch bàn tay.** Người 3D đọc số thứ ba của tay là lệch bàn tay trong mặt phẳng khuỷu,
 đồ cầm quay theo ([Xoắn tay](#xoắn-tay)). Chân không có số cổ chân.
@@ -315,7 +315,7 @@ hai, hoặc không có cái nào, là lỗi schema.
 | `end` | Lấy mẫu qua mốc cuối: `wrap` nội suy vòng về mốc đầu, `hold` giữ nguyên mốc cuối. Đây là ngữ nghĩa **lấy mẫu**, không phải chuyện phát lại — sampler bắt buộc phải biết |
 | `mask` | Kênh mà hành động này ghi: tám khớp `armLeft / armRight / legLeft / legRight / torso / head / stretch / shoulders`, `face` (nét mặt, không có góc) và `hand` (bàn tay người 3D) — [Bàn tay](#bàn-tay). Bỏ trống thì suy ra từ các mốc |
 | `keys[].t` | **Tỉ lệ chu kỳ, không phải giây.** Tăng dần trong `[0, 1]` |
-| `keys[].pose` | Tên một pose trong thư viện, hoặc object chỉ đè vài khớp. Tay ba số `[vai, khuỷu, cổ tay]`, chân hai số `[hông, gối]`, `head` ba số (số nào `null` là không ghi góc ấy — [Đầu và nét mặt](#đầu-và-nét-mặt)), `torso` một số, `stretch` bốn hoặc tám số — [Vươn chi](#vươn-chi). Tay thêm được số dang thứ tư, chân số dang thứ ba, `torso` thành `[cúi, nghiêng]` — [Dang và nghiêng ngang](#dang-và-nghiêng-ngang); tay thêm số xoắn vai thứ năm — [Xoắn tay](#xoắn-tay); `shoulders` hai số nâng vai `[trái, phải]` — [Nâng vai](#nâng-vai) |
+| `keys[].pose` | Tên một pose trong thư viện, hoặc object chỉ đè vài khớp. Tay ba số `[vai, khuỷu, cổ tay]`, chân hai số `[hông, gối]`, `head` ba số (số nào `null` là không ghi góc ấy — [Đầu và nét mặt](#đầu-và-nét-mặt)), `torso` một số, `stretch` bốn hoặc tám số — [Vươn chi](#vươn-chi). Tay thêm được số dang thứ tư, chân số dang thứ ba và xoay đùi thứ tư, `torso` thành `[cúi, nghiêng]` — [Dang và nghiêng ngang](#dang-và-nghiêng-ngang); tay thêm số xoắn vai thứ năm — [Xoắn tay](#xoắn-tay); `shoulders` hai số nâng vai `[trái, phải]` — [Nâng vai](#nâng-vai) |
 | `keys[].reach` | Đích cổ tay hệ thân cho `armRight` / `armLeft`: `{ "at": [tiến, y, ra ngoài], "elbow"?: [...] }`. Người 3D giải IK hai đoạn; mốc không ghi góc kênh ấy thì kênh nhận góc suy từ đích — [Đích bàn tay](#đích-bàn-tay) |
 | `keys[].ease` | Áp cho đoạn **từ mốc này tới mốc sau**, mặc định `linear`: `linear` đều; `smooth` chậm vào chậm ra (`smoothstep`, cùng đường với đoạn hoà) — vận tốc về `0` ở mọi mốc nên mốc giữa nhìn khựng; `auto` bậc ba đơn điệu, liền vận tốc qua mốc giữa của chuỗi mốc `auto`, không vọt; `bezier` theo `keys[].bezier`; `spring` vọt qua rồi nảy về. Xem [Đường giữa hai mốc](#đường-giữa-hai-mốc) |
 | `keys[].bezier` | `[x1, y1, x2, y2]` của `cubic-bezier` CSS, bốn số trong `[0, 1]` nên không vọt; chỉ ăn khi `ease: "bezier"`, bỏ trống là `[0.42, 0, 0.58, 1]` |
@@ -1205,21 +1205,22 @@ của `figure3d` —, bước chân của người đi theo `path` tích phân t
 
 ### Dang và nghiêng ngang
 
-Ba góc chỉ người 3D đọc, cho chuyển động ra ngoài mặt phẳng dọc của thân — giơ tay sang ngang, bước
-ngang, nghiêng người:
+Bốn góc chỉ người 3D đọc, cho chuyển động ra ngoài mặt phẳng dọc của thân — giơ tay sang ngang, bước
+ngang, nghiêng người, bắt chéo chân:
 
 | Ghi ở | Góc | Quay |
 |---|---|---|
 | Tay `[vai, khuỷu, cổ tay, dang]` | `dang` | Cả tay quanh trục tiến qua vai; dương ra ngoài phía chính tay ấy, `90` là tay ngang vai, `180` là thẳng lên |
 | Chân `[hông, gối, dang]` | `dang` | Cả chân quanh trục tiến qua gốc chân; dương ra ngoài |
+| Chân `[hông, gối, dang, xoay đùi]` | `xoay đùi` | Đùi quanh chính nó, trước gập và dang: mặt phẳng gập gối xoay theo. Dương là **xoay ngoài**: ngồi đùi ngang, ống chân thõng thì bàn chân sang phía chân kia. Đùi bắt chéo (gác lên đùi kia) cần nó cho ống chân vẫn thõng đứng |
 | `torso: [cúi, nghiêng]` | `nghiêng` | Thân (cùng cổ, đầu, hai tay) quanh trục tiến qua hông, trước cái cúi; dương về phía tay trái — cùng chiều với `head[nghiêng]` dương |
 
-- **Số dang tuỳ chọn, thiếu là `0`.** Tay ba, bốn và năm số, chân hai số và ba số, `torso` một số và
+- **Số dang tuỳ chọn, thiếu là `0`.** Tay ba, bốn và năm số, chân hai, ba và bốn số, `torso` một số và
   hai số nội suy chung được (`mixAngles`). Lớp trên ghi `torso` một số là thân thẳng ngang, không
   giữ nghiêng của lớp dưới (`composePose`); nghiêng đi trong `Pose.lean`.
 - **Dang chỉ đọc ở kênh nâng** (`actAngles`), như góc tay chân: soạn trong hành động
   `authoredAt: "side"`. Nghiêng thân không cần cờ, như `torso`.
-- **Dang quay sau cái gập.** Ở `act` vai và hông là Euler `ZXY` (dang · gập; vai thêm xoắn), nên tay đã
+- **Dang quay sau cái gập.** Ở `act` vai và hông là Euler `ZXY` (dang · gập · xoắn vai hay xoay đùi), nên tay đã
   gập `90` ra trước thì dang chỉ xoay nó quanh chính nó; khuỷu, gối gập trong mặt phẳng đã dang. Cẳng tay
   dựng lên khi tay dang dùng [xoắn vai](#xoắn-tay); tay vừa ra trước vừa sang ngang dùng
   [đích bàn tay](#đích-bàn-tay).

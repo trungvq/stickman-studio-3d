@@ -36,8 +36,11 @@ import {
 import { sitCellText, sitSheetCells } from "./gen-sheet.mjs";
 import {
   ARMREST,
+  CROSS,
   LEG_STYLES,
+  crossLegs,
   dangleLeg,
+  legAnglesOf,
   shinClear,
   thighLow,
   DANGLE_MIN,
@@ -266,6 +269,130 @@ describe("gen-sit", () => {
       assert.ok(Math.abs(soleDrop(c, 0) - rig.BONES3.limb * 100) < 1e-9);
     assert.ok(soleDrop(long, -50) > soleDrop(short, -50) + 1);
   });
+  it("góc chân `[hông, gối, dang, xoay đùi]` từ hướng đùi, ống chân: người 3D dựng lại đúng hai hướng", () => {
+    const c = worldData("/khong-co").characters["sample-man.json"];
+    const W = { hip: [10, -100, 20], yaw: 0.4, s: 1, seated: true };
+    const fr = frameOf(W.hip, W.yaw);
+    const unit = (v) => v.map((x) => x / Math.hypot(...v));
+    const rigOf = (p) => [p[0] * 100, -p[1] * 100, -p[2] * 100];
+    for (const [side, d, e] of [
+      ["right", [0.9, 0.25, -0.4], [0.2, -1, -0.3]],
+      ["left", [0.95, -0.1, 0.12], [0.1, -1, 0.05]],
+      ["left", [0.3, 0.4, 0.9], [0.5, -1, 0]],
+      ["right", [1, 0, 0], [0, -1, 0]],
+    ]) {
+      const leg = legAnglesOf(unit(d), unit(e), side);
+      const ch = side === "right" ? "lr" : "ll";
+      const pose = { ...rig.POSES.idle, ll: [90, -90], lr: [90, -90], [ch]: leg };
+      pose.lift = { al: true, ar: true, ll: true, lr: true };
+      const T3 = rig.trunk3(c, { pose, world: W });
+      const t = side === "right" ? "R" : "L";
+      const [H, K, A] = [T3.hipJ[t], T3.out[`knee${t}`], T3.out[`foot${t}`]].map((p) =>
+        fr.local(rigOf(p)),
+      );
+      const dir = (a, b) => unit(b.map((x, i) => x - a[i]));
+      for (const [got, want] of [
+        [dir(H, K), unit(d)],
+        [dir(K, A), unit(e)],
+      ])
+        for (const i of [0, 1, 2])
+          assert.ok(Math.abs(got[i] - want[i]) < 0.005, `${leg} ${got} ${want}`);
+    }
+    // đùi dọc trục tiến, ống chân thõng: không dang, không xoay
+    assert.deepEqual(legAnglesOf([1, 0, 0], [0, -1, 0], "right").map(Math.abs), [90, 90, 0, 0]);
+  });
+  it("vắt chân: gối trên ra ngoài gối dưới, mặt dưới đùi trên áp mặt trên đùi dưới tới gối, ống chân trên không lấn chân dưới, mặt ngồi, sàn", () => {
+    const c = worldData("/khong-co").characters["sample-man.json"];
+    const B = rig.bones3(1.06);
+    const [T, S] = [B.thigh * 100, B.shin * 100];
+    const drop = SEAT + rig.body3(c).legHalf;
+    const lower = solveLeg({ c, s: 1, T, S, drop, style: "square" });
+    const lh = rig.limbHalf(c).leg;
+    const [k0, k1, k2] = rig.CLAD_TAPER.leg.map((k) => k * lh);
+    const rad = (part, u) => (part === "thigh" ? k0 + (k1 - k0) * u : k1 + (k2 - k1) * u);
+    const hh = rig.body3(c).hipHalf;
+    for (const over of ["right", "left"]) {
+      const X = crossLegs({
+        c,
+        s: 1,
+        over,
+        lower,
+        hh,
+        T,
+        S,
+        rad,
+        floor: drop,
+        edge: { edge: 45, down: 12 },
+      });
+      assert.equal(X.ok, true, X.why);
+      const out = over === "right" ? -1 : 1;
+      // gối trên cao hơn gối dưới, ra ngoài gối dưới về phía chân dưới
+      assert.ok(X.over.knee[1] > X.under.knee[1] + k1, String(X.over.knee));
+      assert.ok(out * (X.over.knee[2] - X.under.knee[2]) > 0, String(X.over.knee));
+      // đùi uốn như người 3D vẽ (Bézier hông → gối, tiếp tuyến ở gối song song hông → cổ chân): từ nửa đùi trên tới gối
+      // mặt dưới đùi trên chạm mặt trên đùi dưới (khe gần 0), giữa quãng lún nhẹ, không quá `CROSS.press` (lún tới đó thì
+      // gối được hở chút)
+      const f = c.palette.limbCurve / 6;
+      const curve = ({ hip: H, knee: K, ankle: A }) => {
+        const P = [
+          H,
+          H.map((x, i) => x + (K[i] - x) * f),
+          K.map((x, i) => x - (A[i] - H[i]) * f),
+          K,
+        ];
+        return (t) =>
+          H.map((_, i) => {
+            const m = 1 - t;
+            return (
+              m ** 3 * P[0][i] +
+              3 * m * m * t * P[1][i] +
+              3 * m * t * t * P[2][i] +
+              t ** 3 * P[3][i]
+            );
+          });
+      };
+      const [up, low] = [curve(X.over), curve(X.under)];
+      const gap = (v) => {
+        const q = up(v);
+        let g = Infinity;
+        for (let i = 0; i <= 400; i++) {
+          const p = low(i / 400);
+          g = Math.min(
+            g,
+            Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) - rad("thigh", i / 400),
+          );
+        }
+        return g - rad("thigh", v);
+      };
+      const G = Array.from({ length: 41 }, (_, j) => gap(j / 40));
+      const tail = G.slice(20);
+      const capped = Math.min(...G) < -CROSS.press + 0.3;
+      assert.ok(
+        Math.max(...tail) <= (capped ? 2 : CROSS.sink + 0.3),
+        `khe nửa đùi tới gối ${tail.map((g) => g.toFixed(1))}`,
+      );
+      assert.ok(
+        Math.max(...tail) > -1,
+        `đùi trên lún suốt nửa đùi ${tail.map((g) => g.toFixed(1))}`,
+      );
+      assert.ok(Math.abs(G[40]) < 2, `khe ở gối ${G[40]}`);
+      assert.ok(Math.min(...G) >= -CROSS.press - 0.3, `lún sâu nhất ${Math.min(...G)}`);
+      assert.ok(
+        Math.abs(X.press - Math.min(...G)) < 0.5 && Math.abs(X.rest - Math.max(...tail)) < 0.5,
+      );
+      // ống chân trên trước mép trước mặt ngồi, đế giày trên sàn
+      assert.ok(X.over.ankle[0] > 45, String(X.over.ankle));
+      assert.ok(-X.over.ankle[1] + soleDrop(c, X.over.phi) < drop);
+      assert.ok(X.over.gap > 0);
+      // hai bên đối xứng
+      assert.equal(X.over.leg.length, 4);
+    }
+    const [R, L] = ["right", "left"].map((over) =>
+      crossLegs({ c, s: 1, over, lower, hh, T, S, rad, floor: drop }),
+    );
+    assert.ok(Math.abs(R.over.knee[2] + L.over.knee[2]) < 1e-6);
+    assert.deepEqual(R.over.leg, L.over.leg);
+  });
   it("chân vuông góc trên ghế cao bằng gối: đùi gần nằm ngang", () => {
     const c = worldData("/khong-co").characters["sample-man.json"];
     const B = rig.bones3(1.06);
@@ -349,6 +476,40 @@ describe("stickman gen sit", () => {
       const part = { thighs: "lòng tay", table: "bàn tay", armrest: "cẳng tay" }[o.hands];
       assert.equal(byRule(r, "rest").filter((x) => x.msg.startsWith(part)).length, 2, r.text);
     }
+  });
+  it("vắt chân (`cross`): chân dưới đế giày trên sàn, chân trên thõng; tay bên chân dưới úp lên gối chân trên, tựa sau xa thì lên đùi mình", async () => {
+    for (const o of [
+      { tuck: "left", back: "recline", backrest: "48" },
+      { back: "upright" },
+      { back: "upright", hands: "fold", armrest: [-56, -SEAT - 68, -62].join(",") },
+    ]) {
+      const r = await genSit({ dir: sitSpace(), scene: "ngoi", cast: "a", legs: "cross", ...o });
+      assert.equal(r.ok, true, r.text);
+      const over = o.tuck ?? "right";
+      const [up, down] = over === "right" ? ["phải", "trái"] : ["trái", "phải"];
+      assert.match(r.text, new RegExp(`vắt chân: chân ${up} gác \\[`));
+      const feet = byRule(r, "rest").filter((x) => x.msg.startsWith("đế giày"));
+      assert.equal(feet.length, 1, r.text);
+      assert.match(feet[0].msg, new RegExp(`^đế giày ${down}`));
+      assert.equal(feet[0].level, "ok", r.text);
+      const dangle = byRule(r, "dangle");
+      assert.equal(dangle.length, 1, r.text);
+      assert.notEqual(dangle[0].level, "error", r.text);
+      const k0 = r.action.keys[0].pose;
+      assert.equal(k0[over === "right" ? "legRight" : "legLeft"].length, 4);
+      if (!o.hands) {
+        const palms = byRule(r, "rest").filter((x) => x.msg.startsWith("lòng tay"));
+        assert.equal(palms.length, 2, r.text);
+        for (const x of palms) assert.equal(x.level, "ok", r.text);
+        // lưng thẳng: tay bên chân dưới với tới gối chân trên; tựa sau vai lùi xa nên tay ấy úp trên đùi mình
+        const across = palms.some((x) => x.msg.startsWith(`lòng tay ${down} trên đùi ${up}`));
+        assert.equal(across, o.back === "upright", r.text);
+      }
+    }
+    await assert.rejects(
+      genSit({ dir: sitSpace(), scene: "ngoi", cast: "a", legs: "square", tuck: "left" }),
+      /--tuck chỉ đi với --legs staggered .* hay cross/,
+    );
   });
   it("tựa ra sau, tay trên bàn: lòng tay đứng yên trong mặt bàn suốt nhịp thở; bàn xa thì báo ngoài tầm", async () => {
     for (const [who, table] of [
@@ -563,7 +724,7 @@ describe("stickman gen sit", () => {
   it("đầu vào sai: kiểu, cờ thiếu, không ngồi, thiếu sàn, tên vật khi repo không có cảnh three", async () => {
     const dir = sitSpace();
     const base = { dir, scene: "ngoi", cast: "a" };
-    await assert.rejects(genSit({ ...base, legs: "cross" }), /--legs nhận/);
+    await assert.rejects(genSit({ ...base, legs: "lotus" }), /--legs nhận/);
     await assert.rejects(genSit({ ...base, back: "slouch" }), /--back nhận/);
     await assert.rejects(genSit({ ...base, hands: "knees" }), /--hands nhận/);
     await assert.rejects(
@@ -1143,7 +1304,7 @@ describe("stickman gen sit --sheet", () => {
     assert.match(sitCellText(r.cells[1]), /không sinh được: mặt ngồi cao hơn tầm chân/);
   });
   it("cờ sai thì báo trước khi chạy", async () => {
-    await assert.rejects(sitSheetCells({ legs: "cross" }), /--legs nhận danh sách/);
+    await assert.rejects(sitSheetCells({ legs: "lotus" }), /--legs nhận danh sách/);
     await assert.rejects(sitSheetCells({ seat: "0" }), /--seat nhận/);
     await assert.rejects(sitSheetCells({ depth: "a" }), /--depth nhận/);
     await assert.rejects(sitSheetCells({ feet: "air" }), /`feet` \(Bàn chân\) nhận free \| floor/);

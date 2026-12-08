@@ -107,6 +107,7 @@ import { defaultCharacter, type CharacterData } from "./schema";
 
 export {
   actAngles,
+  legTwist,
   AIM_BEND,
   AIM_DEV,
   armAngles,

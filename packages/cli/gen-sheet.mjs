@@ -13,7 +13,13 @@ const fail = (msg) => {
   throw new GenError(msg);
 };
 
-const LEG_SHORT = { bent: "co", square: "vuông", straight: "duỗi", staggered: "so le" };
+const LEG_SHORT = {
+  bent: "co",
+  square: "vuông",
+  straight: "duỗi",
+  staggered: "so le",
+  cross: "vắt",
+};
 const BACK_SHORT = { upright: "thẳng", recline: "tựa", forward: "nghiêng" };
 const HAND_SHORT = { thighs: "đùi", table: "bàn", armrest: "tay vịn", fold: "chồng" };
 /** Bối cảnh theo kiểu tay (`preview.stage` của hành động): tay trên bàn thì có bàn, trên tay vịn thì ghế có tay vịn */

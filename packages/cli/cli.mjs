@@ -81,8 +81,8 @@ const USAGE = `stickman <lệnh> [thư mục]
                 --style single|serve (mặc định single) --tilt <độ nghiêng hết> --pour-dir <độ hướng rót>
                 --item <bình mang vai trò pourer, khi tay phải chưa cầm gì; mặc định binh>
                 sit: dáng ngồi nền theo mặt ngồi, sàn, cỡ người của cảnh (--at mặc định 0)
-                --legs bent|square|straight|staggered (mặc định square) --tuck right|left (chân co của
-                staggered, mặc định left) --feet free|floor (mặc định free: chạm được thì chạm, không thì chân
+                --legs bent|square|straight|staggered|cross (mặc định square) --tuck right|left (chân co của
+                staggered, mặc định left; chân gác lên của cross, mặc định right) --feet free|floor (mặc định free: chạm được thì chạm, không thì chân
                 square thõng, kiểu khác lỗi; floor: không chạm được là lỗi) --back upright|recline|forward (mặc định upright)
                 --hands thighs|table|armrest|fold (mặc định thighs; armrest: khuỷu, cẳng tay trên tay vịn; fold:
                 khuỷu trên tay vịn, bàn tay chồng trước bụng) --elbow <số> (dời khuỷu dọc tay vịn, dương ra

@@ -157,8 +157,8 @@ export const CHANNEL_LABELS: Record<Channel, string> = {
 export const CHANNEL_PARTS = {
   armLeft: ["vai", "khuỷu", "cổ tay", "dang", "xoắn vai"],
   armRight: ["vai", "khuỷu", "cổ tay", "dang", "xoắn vai"],
-  legLeft: ["hông", "gối", "dang"],
-  legRight: ["hông", "gối", "dang"],
+  legLeft: ["hông", "gối", "dang", "xoay đùi"],
+  legRight: ["hông", "gối", "dang", "xoay đùi"],
   torso: ["cúi", "nghiêng"],
   head: ["nghiêng", "lắc", "gật"],
   shoulders: ["vai trái", "vai phải"],
@@ -166,10 +166,14 @@ export const CHANNEL_PARTS = {
 
 const limb = z.tuple([z.number(), z.number()]);
 /**
- * Chân `[hông, gối, dang]`, tay `[vai, khuỷu, cổ tay, dang, xoắn vai]`: cổ tay xoay đồ cầm, rig không vẽ
- * bàn chân; số dang và xoắn vai tuỳ chọn, chỉ người 3D đọc. docs/01-rig.md#dang-và-nghiêng-ngang
+ * Chân `[hông, gối, dang, xoay đùi]`, tay `[vai, khuỷu, cổ tay, dang, xoắn vai]`: cổ tay xoay đồ cầm, rig không vẽ
+ * bàn chân; số dang, xoay đùi và xoắn vai tuỳ chọn, chỉ người 3D đọc. docs/01-rig.md#dang-và-nghiêng-ngang
  */
-const leg = z.union([limb, z.tuple([z.number(), z.number(), z.number()])]);
+const leg = z.union([
+  limb,
+  z.tuple([z.number(), z.number(), z.number()]),
+  z.tuple([z.number(), z.number(), z.number(), z.number()]),
+]);
 const arm = z.union([
   z.tuple([z.number(), z.number(), z.number()]),
   z.tuple([z.number(), z.number(), z.number(), z.number()]),

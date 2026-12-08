@@ -5,8 +5,9 @@ import type { ReachHold } from "./heldItem";
 /** [góc khớp cha, góc khớp con tương đối] */
 export type Limb = [number, number];
 
-/** [hông, gối, dang] — dang chỉ người 3D đọc, docs/01-rig.md#dang-và-nghiêng-ngang */
-export type LegAngles = [number, number] | [number, number, number];
+/** [hông, gối, dang, xoay đùi] — dang và xoay đùi chỉ người 3D đọc, docs/01-rig.md#dang-và-nghiêng-ngang */
+export type LegAngles =
+  [number, number] | [number, number, number] | [number, number, number, number];
 
 /**
  * [vai, khuỷu, cổ tay, dang, xoắn vai] — cổ tay xoay đồ cầm tay, ở người 3D là lệch bàn tay trong mặt phẳng

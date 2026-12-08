@@ -549,6 +549,10 @@ export function actAngles(
   return ch[0] === "l" && seated ? [90, -90, 0] : [0, 0, 0];
 }
 
+/** Xoay đùi (độ, số thứ tư của chân, dương là xoay ngoài) người 3D vẽ cho chân `ch`: chỉ kênh nâng đọc */
+export const legTwist = (P: Pick<PoseIn, "ll" | "lr" | "lift">, ch: "ll" | "lr") =>
+  P.lift?.[ch] ? num(P[ch][3]) : 0;
+
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
@@ -666,6 +670,8 @@ export interface ActInput {
     yaw: number;
     s: number;
     seated?: boolean;
+    /** Nằm: góc ngả cả người, radian (`World.lie`) */
+    lie?: number;
     hands?: ActHands;
     /** Ống kính của scene: mắt (thế giới rig) cho ý định quay món về ống kính */
     lens?: { eye: readonly number[] };
@@ -702,10 +708,10 @@ export function trunk3(c: ActCharacter, sp: ActInput) {
   const st = P.stretch;
   const s = W.s;
   const root: V3 = [W.hip[0] * 0.01, -W.hip[1] * 0.01, -W.hip[2] * 0.01];
-  const Rr = ry(Math.PI / 2 - W.yaw);
+  const Rr = W.lie ? mm(ry(Math.PI / 2 - W.yaw), rx(-W.lie)) : ry(Math.PI / 2 - W.yaw);
   // con của một khớp: vị trí `local` trong hệ cha (cha ở `at`, hướng `R`), cả người nhân `s`
   const at = (o: V3, R: M3, local: V3): V3 => add(o, mul(mv(R, local), s));
-  const hips = at(root, Rr, [0, seated ? 0 : B.limb, 0]);
+  const hips = at(root, Rr, [0, seated || W.lie ? 0 : B.limb, 0]);
   const out = {} as Record<ActJoint, V3>;
   const hipJ = {} as Record<"R" | "L", V3>;
   const tag = (side: number) => (side === -1 ? "R" : "L");
@@ -714,8 +720,9 @@ export function trunk3(c: ActCharacter, sp: ActInput) {
     const isRight = side === -1;
     const [a, b, sp] = actAngles(P, isRight ? "lr" : "ll", seated);
     const hj = at(hips, Rr, [side * roots.hip, 0, 0]);
-    // Euler 'ZXY' của three: Rz · Rx · Ry, quay quanh y bằng 0
-    const Rh = mm(Rr, mm(rz(side * sp * D), rx(-a * D)));
+    // Euler 'ZXY' của three: Rz · Rx · Ry, quay quanh y là xoay đùi
+    const tw = legTwist(P, isRight ? "lr" : "ll");
+    const Rh = mm(Rr, mm(rz(side * sp * D), mm(rx(-a * D), ry(side * tw * D))));
     const knee = at(hj, Rh, [0, -B.thigh * (st[isRight ? 6 : 4] ?? 1), 0]);
     const Rk = mm(Rh, rx(-b * D));
     hipJ[tag(side)] = hj;

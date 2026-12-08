@@ -88,6 +88,36 @@ describe("dang tay chân và nghiêng thân của người 3D", () => {
       expect(joints3(down).wristRight[1] - joints3(down).elbowRight[1]).toBeGreaterThan(50);
     });
 
+    it(`xoay đùi: ngồi đùi ngang, ống chân thõng, xoay ngoài đưa bàn chân vào trong — actJoints, figure3d và feet cùng chiều (${w.flip ? "lật" : "không lật"})`, () => {
+      const sit = { ...stand, lr: [90, -90], ll: [90, -90] } as Pose;
+      for (const [tw, sp] of [
+        [40, 0],
+        [-30, 0],
+        [35, -25],
+      ]) {
+        const P = { ...sit, lr: [90, -90, sp, tw], ll: [80, -60, -sp, -tw] } as Pose;
+        const J = joints(P);
+        const J3 = joints3(P);
+        for (const [t, n] of [
+          ["R", "Right"],
+          ["L", "Left"],
+        ] as const) {
+          // ống chân từ gối: `actJoints` nhấc hông người đứng nửa bề dày chi, `figure3d` không
+          const a = J[`foot${t}`].map((v, i) => v - J[`knee${t}`][i]);
+          const b = J3[`foot${n}`].map((v, i) => v - J3[`knee${n}`][i]);
+          for (const i of [0, 1, 2]) expect(Math.abs(a[i] - b[i])).toBeLessThan(1e-6);
+        }
+        const [fl, fr] = feet(P, c.rig.height, true);
+        expect(J3.footRight[1] - hip[1]).toBeCloseTo(fr[1], 6);
+        expect(J3.footLeft[1] - hip[1]).toBeCloseTo(fl[1], 6);
+      }
+      // chân phải xoay ngoài 40: bàn chân sang trái người (vào trong), gối đứng yên
+      const out = joints({ ...sit, lr: [90, -90, 0, 40] } as Pose);
+      const base = joints(sit);
+      expect(lateral(out.footR, w)).toBeLessThan(lateral(base.footR, w) - 30);
+      expect(lateral(out.kneeR, w)).toBeCloseTo(lateral(base.kneeR, w), 6);
+    });
+
     it(`dang của kênh không nâng không đổi khớp người 3D (${w.flip ? "lật" : "không lật"})`, () => {
       const P = { ...stand, ar: [0, 0, 0, 60], lift: { ...LIFT, ar: false } } as Pose;
       expect(joints(P)).toEqual(joints({ ...stand, lift: P.lift }));

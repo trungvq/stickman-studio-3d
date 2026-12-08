@@ -44,7 +44,7 @@ export const THIGH_RANGE = [60, 112];
 export const THIGH_FLOOR = 40;
 /** Đùi chúi xuống tới khi mặt dưới đùi lún vào mép trước mặt ngồi ngần này (rig, nhân `s`) */
 export const THIGH_SINK = 4;
-export const LEG_KINDS = ["bent", "square", "straight", "staggered"];
+export const LEG_KINDS = ["bent", "square", "straight", "staggered", "cross"];
 /** `floor`: đế giày phải trên mặt đỡ; `free`: chạm được thì chạm, không thì chân `square` thõng (kiểu khác là lỗi) */
 export const FEET_KINDS = ["free", "floor"];
 /** Chân thõng: bàn chân hở trên mặt đỡ dưới ngần này (rig, nhân `s`) trông như lỗi — thử góc ống chân khác cho hở thêm */
@@ -170,6 +170,240 @@ export function dangleLeg({ c, s, T, S, drop, thigh, edge, down, r = 0 }) {
 }
 
 /**
+ * Góc một chân người 3D `[hông, gối, dang, xoay đùi]` (độ) cho đùi theo hướng `d`, ống chân theo hướng `e` (vectơ đơn vị
+ * hệ người ngồi `[tiến, lên, phải]`), chân `side` `right` | `left`: hông của `act` là `rz(dang) · rx(−hông) · ry(xoay)`
+ * (`trunk3`), gối gập ra sau trong mặt phẳng chứa `d`, `e`
+ */
+export function legAnglesOf(d, e, side) {
+  const sd = side === "right" ? -1 : 1;
+  // hệ của `trunk3`: x sang trái người, y lên, z tiến
+  const X = (v) => [-v[2], v[1], v[0]];
+  const [dx, dy, dz] = X(d);
+  const v = X(e);
+  const rho = Math.hypot(dx, dy);
+  // đùi dọc trục tiến: không dang
+  const c = rho < 1e-9 ? 0 : dy > 0 ? -rho : rho;
+  const a = Math.atan2(dz, c);
+  const th = c === 0 ? 0 : Math.atan2(dx / c, -dy / c);
+  const H0 = [Math.cos(th), Math.sin(th), 0];
+  const Z0 = [-Math.sin(a) * Math.sin(th), Math.sin(a) * Math.cos(th), Math.cos(a)];
+  const dd = [dx, dy, dz];
+  const ed = v[0] * dx + v[1] * dy + v[2] * dz;
+  const p = v.map((x, i) => x - ed * dd[i]);
+  const n = Math.hypot(...p);
+  // gối gập ra sau: ống chân về phía `−m`
+  const m = n < 1e-9 ? Z0 : p.map((x) => -x / n);
+  const tau = Math.atan2(
+    m[0] * H0[0] + m[1] * H0[1] + m[2] * H0[2],
+    m[0] * Z0[0] + m[1] * Z0[1] + m[2] * Z0[2],
+  );
+  const b = -Math.atan2(n, ed);
+  return [r1(a / D), r1(b / D), r1((sd * th) / D), r1((sd * tau) / D)];
+}
+
+/**
+ * Bắt chéo chân (`cross`): chân `over` gác lên đùi chân kia gần gối. Chân dưới (đã giải vuông góc: góc đùi `thigh`, ống
+ * chân `shin`) xoay vào trong `yaw`; gối chân trên ra ngoài gối dưới `out` (phần tổng bán kính gối), đặt cao vừa cho mặt
+ * dưới đùi trên từ phần `rest` tới gối tì lên mặt trên đùi dưới, lún `sink` (rig, nhân `s`). Hai đùi uốn như người 3D vẽ
+ * (`limbCurve`), gặp nhau thành một quãng dài nên giữa quãng lún sâu hơn (thịt ép), sâu nhất `press` — quá thì nâng gối cho
+ * vừa `press`. Ống chân trên chọn hướng gần `CROSS.shin` nhất mà bắp chân chỉ tì gối, ống chân dưới (lún tới `sink`, không
+ * lún đùi dưới hơn chỗ gối tì), phần thấp hơn mép trước mặt ngồi nằm trước mép ấy và đế giày còn trên mặt đỡ (khe `gap`)
+ */
+export const CROSS = {
+  yaw: 18,
+  out: 0.3,
+  rest: 0.5,
+  sink: 0.5,
+  press: 6,
+  gap: 0.5,
+  shin: [12, 0],
+  tilt: [0, 80],
+  turn: [-40, 150],
+  palm: 10,
+  mid: [0.45, 0.55, 0.65, 0.75, 0.35, 0.25],
+  near: [0.85, 0.75, 0.65, 0.55, 0.45],
+  elbow: 30,
+  around: 60,
+};
+/** Khoảng gần nhất giữa hai đoạn `p0 → p1`, `q0 → q1` và phần dọc mỗi đoạn */
+export function segSeg(p0, p1, q0, q1) {
+  const sub = (a, b) => a.map((x, i) => x - b[i]);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const u = sub(p1, p0);
+  const v = sub(q1, q0);
+  const w = sub(p0, q0);
+  const [A, B, C, Dd, E] = [dot(u, u), dot(u, v), dot(v, v), dot(u, w), dot(v, w)];
+  const den = A * C - B * B;
+  let s = den > 1e-12 ? clamp((B * E - C * Dd) / den, 0, 1) : 0;
+  let t = C > 1e-12 ? clamp((B * s + E) / C, 0, 1) : 0;
+  s = A > 1e-12 ? clamp((B * t - Dd) / A, 0, 1) : 0;
+  const P = p0.map((x, i) => x + u[i] * s);
+  const Q = q0.map((x, i) => x + v[i] * t);
+  return { dist: Math.hypot(...sub(P, Q)), s, t };
+}
+
+/**
+ * Hai chân bắt chéo, hệ người ngồi `[tiến, lên, phải]` gốc ở hông: `over` chân trên; `lower` `{ thigh, shin }` góc chân
+ * dưới đã giải (độ); `hh` nửa bề ngang hai khớp hông; `T`, `S` đùi, ống chân; `rad(phần, u)` bán kính đùi (`thigh`) hay
+ * ống chân (`shin`) ở phần `u` từ gốc; `floor` mặt đỡ dưới hông (dương xuống); `edge` `{ edge, down }` mép trước mặt ngồi
+ * từ khớp hông chân trên. Trả `{ ok, over, under, rest, press }` mỗi chân `{ hip, knee, ankle, leg }`, `rest` khe mặt dưới
+ * đùi trên (từ phần `CROSS.rest` tới gối) tới đùi dưới, `press` khe nhỏ nhất dọc đùi trên (âm là lún), hay `{ ok: false, why }`
+ */
+export function crossLegs({ c, s, over, lower, hh, T, S, rad, floor, edge }) {
+  const under = over === "right" ? "left" : "right";
+  const rs = (k) => (k === "right" ? 1 : -1);
+  const add = (a, b) => a.map((x, i) => x + b[i]);
+  const mul = (a, k) => a.map((x) => x * k);
+  const sub = (a, b) => a.map((x, i) => x - b[i]);
+  const yaw = (v, g) => [v[0] * Math.cos(g * D), v[1], v[2] + rs(over) * v[0] * Math.sin(g * D)];
+  const dirAt = (deg) => [Math.sin(deg * D), -Math.cos(deg * D), 0];
+  const Hl = [0, 0, rs(under) * hh];
+  const Ht = [0, 0, rs(over) * hh];
+  const dl = yaw(dirAt(lower.thigh), CROSS.yaw);
+  const el = yaw(dirAt(lower.shin), CROSS.yaw);
+  const Kl = add(Hl, mul(dl, T));
+  const Al = add(Kl, mul(el, S));
+  const knees = rad("thigh", 1) * 2;
+  const lat = Kl[2] + rs(under) * CROSS.out * knees - Ht[2];
+  /** Khe giữa hai ống thon (trừ tổng bán kính ở chỗ gần nhất) */
+  const clear = (p0, p1, kp, q0, q1, kq) => {
+    const g = segSeg(p0, p1, q0, q1);
+    return g.dist - rad(kp, g.s) - rad(kq, g.t);
+  };
+  // đùi uốn như `bendLimb` của người 3D: Bézier hông → gối, tiếp tuyến ở gối song song hông → cổ chân
+  const f = (c.palette?.limbCurve ?? rig.LIMB_CURVE) / 6;
+  const thighAt = (H, K, A) => {
+    const [c1, c2] = [add(H, mul(sub(K, H), f)), sub(K, mul(sub(A, H), f))];
+    return (t) => {
+      const m = 1 - t;
+      return H.map(
+        (_, i) =>
+          m * m * m * H[i] + 3 * m * m * t * c1[i] + 3 * m * t * t * c2[i] + t * t * t * K[i],
+      );
+    };
+  };
+  const [N, M] = [24, 64];
+  const lowCurve = thighAt(Hl, Kl, Al);
+  const lowPts = Array.from({ length: M + 1 }, (_, i) => [lowCurve(i / M), rad("thigh", i / M)]);
+  /** Khe mặt đùi trên tới mặt đùi dưới ở mỗi phần `1/N` dọc đùi trên (gối `K`, cổ chân `A`) */
+  const gaps = (K, A) => {
+    const up = thighAt(Ht, K, A);
+    return Array.from({ length: N + 1 }, (_, j) => {
+      const q = up(j / N);
+      let g = Infinity;
+      for (const [p, r] of lowPts) g = Math.min(g, Math.hypot(...sub(q, p)) - r);
+      return g - rad("thigh", j / N);
+    });
+  };
+  const restOf = (G) => Math.max(...G.filter((_, j) => j / N >= CROSS.rest - 1e-9));
+  const kneeAt = (up) => {
+    const f2 = T * T - lat * lat - up * up;
+    return f2 > 0 ? add(Ht, [Math.sqrt(f2), up, lat]) : undefined;
+  };
+  /**
+   * Gối hạ dần từ `from` (bước `1/8` bề dày gối, không dưới `to`): độ cao cuối cùng còn `ok(khe)` trước khi sai, hay `from`
+   * khi `from` đã sai — hạ tiếp quá chỗ ấy là đùi trên lách xuống dưới đùi dưới
+   */
+  const descend = (from, to, e, ok) => {
+    const at = (m) => {
+      const K = kneeAt(m);
+      return !!K && ok(gaps(K, add(K, mul(e, S))));
+    };
+    if (!at(from)) return from;
+    let hi = from;
+    let lo = from;
+    for (const step = knees / 8; lo > to; hi = lo) {
+      lo = Math.max(to, lo - step);
+      if (!at(lo)) break;
+      if (lo === to) return to;
+    }
+    for (let i = 0; i < 30; i++) {
+      const m = (lo + hi) / 2;
+      if (at(m)) hi = m;
+      else lo = m;
+    }
+    return hi;
+  };
+  const pref = [CROSS.shin[0], CROSS.shin[1]];
+  const shinDir = (tilt, turn) => [
+    Math.sin(tilt * D) * Math.cos(turn * D),
+    -Math.cos(tilt * D),
+    rs(under) * Math.sin(tilt * D) * Math.sin(turn * D),
+  ];
+  const e0 = shinDir(...pref);
+  const [sink, press] = [CROSS.sink * s, CROSS.press * s];
+  const top = 3 * knees;
+  if (!kneeAt(top) || Math.min(...gaps(kneeAt(top), add(kneeAt(top), mul(e0, S)))) < -press)
+    return { ok: false, why: "đùi trên không qua được đùi dưới (người quá nhỏ so với hông)" };
+  // gối tì đùi dưới, cổ chân theo hướng ống chân chọn ở lượt trước (đùi uốn theo cổ chân)
+  let e = e0;
+  let best;
+  let Kt;
+  for (let pass = 0; pass < 3; pass++) {
+    // gối cao nhất mà mặt dưới đùi trên từ `rest` tới gối còn tì (khe không quá `sink`); lún quá `press` thì nâng
+    const rest = descend(top, -knees, e, (G) => restOf(G) > sink);
+    const up = descend(top, rest, e, (G) => Math.min(...G) >= -press);
+    Kt = kneeAt(up);
+    const dt = mul(sub(Kt, Ht), 1 / T);
+    // bắp chân trên được tì gối, ống chân dưới như đùi tì đùi (lún tới `sink`), không lún hơn chỗ gối tì
+    const touch = Math.min(-sink, clear(Kt, Kt, "shin", Hl, Kl, "thigh"));
+    best = undefined;
+    for (let tilt = CROSS.tilt[0]; tilt <= CROSS.tilt[1]; tilt += 1)
+      for (let turn = CROSS.turn[0]; turn <= CROSS.turn[1]; turn += 3) {
+        const e = shinDir(tilt, turn);
+        const cost = Math.acos(clamp(e[0] * e0[0] + e[1] * e0[1] + e[2] * e0[2], -1, 1));
+        if (best && cost >= best.cost) continue;
+        const bend = Math.acos(clamp(e[0] * dt[0] + e[1] * dt[1] + e[2] * dt[2], -1, 1)) / D;
+        if (bend < 30 || bend > 150) continue;
+        const At = add(Kt, mul(e, S));
+        const g = CROSS.gap * s;
+        if (clear(Kt, At, "shin", Hl, Kl, "thigh") < touch) continue;
+        if (clear(add(Kt, mul(e, knees)), At, "shin", Hl, Kl, "thigh") < -sink) continue;
+        if (clear(Kt, At, "shin", Kl, Al, "shin") < -sink) continue;
+        const phi = Math.atan2(e[0], -e[1]) / D;
+        const sole = -At[1] - soleDrop(c, phi, s);
+        if (sole > floor - g) continue;
+        // mặt trước mặt ngồi: phần ống chân thấp hơn mép trước nằm trước mép ấy
+        if (edge) {
+          let inside = false;
+          for (let k = 0; k <= 10 && !inside; k++) {
+            const p = add(Kt, mul(e, (S * k) / 10));
+            const r = rad("shin", k / 10);
+            inside = p[1] - r < -edge.down && p[0] - r < edge.edge;
+          }
+          if (inside) continue;
+        }
+        best = { cost, e, At, phi, gap: floor - sole };
+      }
+    if (!best) break;
+    e = best.e;
+  }
+  if (!best)
+    return {
+      ok: false,
+      why: "không có hướng ống chân trên nào thõng qua được chân dưới mà đế giày còn trên mặt đỡ",
+    };
+  const dt = mul(sub(Kt, Ht), 1 / T);
+  const G = gaps(Kt, best.At);
+  return {
+    ok: true,
+    rest: restOf(G),
+    press: Math.min(...G),
+    over: {
+      hip: Ht,
+      knee: Kt,
+      ankle: best.At,
+      d: dt,
+      e: best.e,
+      phi: best.phi,
+      gap: best.gap,
+      leg: legAnglesOf(dt, best.e, over),
+    },
+    under: { hip: Hl, knee: Kl, ankle: Al, d: dl, e: el, leg: legAnglesOf(dl, el, under) },
+  };
+}
+
+/**
  * Kiểu lưng: góc thân, nhịp thở `+1`; đầu gật bù phần `head` của góc thân cho mặt vẫn nhìn ra trước. `band`: tầm góc thân
  * bộ sinh được dời tới khi đặt khuỷu lên tay vịn (vai ra trước, sau theo góc thân); tựa lưng ghế thì góc thân cố định
  */
@@ -223,7 +457,7 @@ export const HAND_DROOP = 35;
 export const FOLD = {
   up: [60, 55, 50, 45, 40, 35, 30, 25, 20, 65, 70, 15, 10, 5, 0],
   front: [-20, 85],
-  out: 0.5,
+  out: 0.3,
   elbow: 2,
   contact: 2,
   pierce: 2,
@@ -309,29 +543,57 @@ export function sitArms(
     reach = THIGH_REACH[back],
     out = THIGH_OUT[back],
     thighs,
+    yaws = { right: 0, left: 0 },
     r = 0,
     side = THIGH_SIDE.top,
+    over,
   } = {},
 ) {
   if (hands === "thighs") {
-    // lòng tay trên mặt cong của đùi: ra ngoài `o` là lệch `phi` quanh trục, hạ `r · (1 − cos phi)`
+    // lòng tay trên mặt cong của đùi: ra ngoài `o` là lệch `phi` quanh trục, hạ `r · (1 − cos phi)`; đùi lệch vào trong
+    // `yaws` độ (vắt chân) thì dời theo đùi: vào trong và hạ theo quãng dọc đùi
     const o = Math.min(out, side * r);
     const phi = r > 0 ? Math.asin(o / r) / D : 0;
     const one = (k) => ({
       to: "thigh",
       offset: [
         reach,
-        r1(reach * Math.tan((90 - thighs[k]) * D) + r * (1 - Math.cos(phi * D))),
-        r1(o),
+        r1(
+          (reach / Math.cos(yaws[k] * D)) * Math.tan((90 - thighs[k]) * D) +
+            r * (1 - Math.cos(phi * D)),
+        ),
+        r1(o - reach * Math.tan(yaws[k] * D)),
       ],
       point: "palm",
-      elbow: THIGH_ELBOW[back],
+      // vắt chân: lòng tay úp lên đùi trên dốc, lệch vào trong — khuỷu thả ra ngoài, lùi như tựa sau thì cổ tay mới tới
+      elbow: THIGH_ELBOW[over ? "recline" : back],
     });
-    const hand = (k) => ({ pose: "flat", w: 0.6, palm: thighPalm(thighs[k], phi) });
-    return {
-      arms: { right: one("right"), left: one("left") },
-      hand: { right: hand("right"), left: hand("left") },
+    // lòng tay theo mặt đùi `leg`; đùi lệch `yaws` vào trong thì phần dọc đùi xoay theo (`s` `−1`: tay bên kia)
+    const hand = (leg, s = 1, p = phi) => {
+      const [f, y, o] = thighPalm(thighs[leg], p);
+      const [c, n] = [Math.cos(yaws[leg] * D), Math.sin(yaws[leg] * D)];
+      return { pose: "flat", w: 0.6, palm: [r3(f * c + o * n), y, r3(o * c - s * f * n)] };
     };
+    const arms = { right: one("right"), left: one("left") };
+    const hands = { right: hand("right"), left: hand("left") };
+    // vắt chân: tay bên chân dưới úp lên gối chân trên (mốc `knee` bên kia), lùi `CROSS.palm` về phía hông dọc đùi trên
+    if (over) {
+      const k = over === "right" ? "left" : "right";
+      const b = -CROSS.palm;
+      arms[k] = {
+        to: "knee",
+        side: "other",
+        offset: [
+          b,
+          r1((b / Math.cos(yaws[over] * D)) * Math.tan((90 - thighs[over]) * D)),
+          r1(b * Math.tan(yaws[over] * D)),
+        ],
+        point: "palm",
+        elbow: THIGH_ELBOW.recline,
+      };
+      hands[k] = hand(over, -1, 0);
+    }
+    return { arms, hand: hands };
   }
   const one = (p) => ({ at: p.map(r1), point: "palm", elbow: TABLE_ELBOW });
   return { arms: { right: one(at.right), left: one(at.left) }, hand: TABLE_HAND };

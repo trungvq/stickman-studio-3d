@@ -72,7 +72,7 @@ describe('actJoints', () => {
         const hand = () => [ang(90), ang(80), ...Array.from({ length: 9 }, () => ang(90))];
         const sp: Acting = {
           pose: {
-            al: [ang(), ang(), ang(40), ang(90), ang(90)], ar: [ang(), ang(), ang(40), ang(90), ang(90)], ll: [ang(90), ang(90), ang(40)], lr: [ang(90), ang(90), ang(40)],
+            al: [ang(), ang(), ang(40), ang(90), ang(90)], ar: [ang(), ang(), ang(40), ang(90), ang(90)], ll: [ang(90), ang(90), ang(40), ang(60)], lr: [ang(90), ang(90), ang(40), ang(60)],
             torso: ang(30), lean: ang(30), head: [ang(20), ang(40), ang(20)],
             stretch: Array.from({ length: 8 }, () => 0.8 + r() * 0.4),
             lift, ...(reach && { reach }), ...(r() < 0.7 && { hand: { ar: hand(), ...(r() < 0.5 && { al: hand() }) } }),

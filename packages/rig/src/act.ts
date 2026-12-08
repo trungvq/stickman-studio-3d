@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { actAim, actAngles, actHand, actReach, actTwist, armFrame, needsSolve, plainActing, shoulderLift, type ActFrame } from './core/act3';
+import { actAim, actAngles, actHand, actReach, actTwist, armFrame, legTwist, needsSolve, plainActing, shoulderLift, type ActFrame } from './core/act3';
 import { blinkAt } from './core/face';
 import type { Aim, ReachTerm } from './core/bodyMark';
 import type { V3 } from './core/lens';
@@ -47,6 +47,8 @@ export interface ActWorld {
   yaw: number;
   s: number;
   seated?: boolean;
+  /** Nằm: góc ngả cả người, radian */
+  lie?: number;
   /** y của sàn (thế giới rig) */
   floor?: number;
   hands?: { right?: ActReach; left?: ActReach };
@@ -129,10 +131,10 @@ function placePose(p: Figure, sp0: Acting, t?: number) {
   const seated = !!W?.seated;
   if (W) {
     p.root.position.copy(toThree(W.hip as Vec3));
-    p.root.rotation.set(0, Math.PI / 2 - W.yaw, 0);
+    p.root.rotation.set(-(W.lie ?? 0), Math.PI / 2 - W.yaw, 0, 'YXZ');
     p.root.scale.setScalar(W.s);
     // hông của rig là tâm nét: người đứng nhấc lên nửa bề dày chi cho bàn chân nằm trên sàn
-    p.hips.position.set(0, seated ? 0 : p.bones.limb, 0);
+    p.hips.position.set(0, seated || W.lie ? 0 : p.bones.limb, 0);
   }
   p.floor = W?.floor === undefined ? undefined : (W.floor - W.hip[1]) / W.s + p.hips.position.y * 100;
   const st = P.stretch, B = p.bones;
@@ -141,7 +143,7 @@ function placePose(p: Figure, sp0: Acting, t?: number) {
     const isRight = side === -1;
     const { hip, knee, ankle } = p.legs[side];
     const [a, b, sp] = actAngles(P, isRight ? 'lr' : 'll', seated);
-    hip.rotation.set(-a * D, 0, side * sp * D, 'ZXY');
+    hip.rotation.set(-a * D, side * legTwist(P, isRight ? 'lr' : 'll') * D, side * sp * D, 'ZXY');
     knee.rotation.set(-b * D, 0, 0);
     segment(hip, knee, B.thigh, st[isRight ? 6 : 4] ?? 1);
     segment(knee, ankle, B.shin, st[isRight ? 7 : 5] ?? 1);

@@ -503,6 +503,11 @@ const WorldSchema = z
     at: V3Schema.optional(),
     yaw: z.number().default(0),
     sit: z.boolean().default(false),
+    /**
+     * Nằm: cả người ngả ra sau quanh trục ngang qua hông `lie` độ (`90` nằm ngửa), `at` là điểm trên mặt nằm dưới khớp hông,
+     * `yaw` là hướng từ đầu về chân. Chỉ với `at`, không `sit`. docs/03-scene.md#nằm
+     */
+    lie: z.number().gt(0).max(90).optional(),
     /** Đơn vị thế giới cho một đơn vị rig */
     s: z.number().positive().default(1),
     /** y của sàn dưới chân người ngồi: có thì bàn chân chạm sàn có bóng. Người đứng lấy sàn ở `at` */
@@ -511,7 +516,10 @@ const WorldSchema = z
     /** Đích cổ tay thế giới theo thời gian; đè đích và góc tay của hành động */
     hands: z.array(HandKeySchema).min(1).optional(),
   })
-  .refine((w) => !!w.at !== !!w.path, { message: "`world` cần đúng một trong `at` hoặc `path`" });
+  .refine((w) => !!w.at !== !!w.path, { message: "`world` cần đúng một trong `at` hoặc `path`" })
+  .refine((w) => w.lie === undefined || (!w.path && !w.sit), {
+    message: "`lie` chỉ đi với `at`, không `path`, không `sit`",
+  });
 
 /** Ống kính 3D: mắt, góc quay quanh trục đứng và góc cúi (độ), tiêu cự, điểm khung của trục nhìn */
 const LensSchema = z.object({
@@ -872,7 +880,7 @@ export function migrateLegacyElbows(
     const w = sceneAt(rt, e.id, t, rt.heights[e.id] ?? 1, rt.bodies[e.id] ?? BODY3).world;
     const h = o.cast[e.cast].world.hands[e.key][e.side];
     const from = [...h.elbow] as V3;
-    const to = rigElbowBody(yawFrame(w.yaw), sideSign(e.side), from).map(
+    const to = rigElbowBody(yawFrame(w.yaw, w.lie), sideSign(e.side), from).map(
       (x) => Math.round(x * 1e4) / 1e4 + 0,
     ) as V3;
     h.elbow = to;
@@ -3684,6 +3692,8 @@ function worldAt(
       : (walk ? sampleAt(walk.lift, walk.step, k.t) : (RIG.thigh + RIG.shin) * height) +
         BONES3.limb * 100;
   let y = key.y - w.s * stand;
+  // nằm: thân đùi nằm trên mặt nằm, như người ngồi trên mặt ngồi
+  if (w.lie !== undefined) y = key.y - w.s * legHalf;
   if (sit) {
     const ya = a.at[1] - w.s * liftAt(a);
     y = b ? ya + (b.at[1] - w.s * liftAt(b) - ya) * u : ya;
@@ -3703,8 +3713,9 @@ function worldAt(
       s: w.s,
       flip: f.flip,
       theta: f.theta,
-      floor: sit ? w.floor : key.y,
+      floor: w.lie !== undefined ? undefined : sit ? w.floor : key.y,
       ...(sit && { seated: true }),
+      ...(w.lie !== undefined && { lie: w.lie * D }),
     },
     yaw,
   };
@@ -3926,7 +3937,7 @@ function handAt(
   keys: HandKey[],
   side: HandSide,
   time: number,
-  yaw: number,
+  body: { yaw: number; lie?: number },
   held: Record<string, HeldItemSpec>,
   castAt: (id: string, mark: BodyMark | undefined) => V3,
   poseAt?: (t: number) => object,
@@ -4033,7 +4044,7 @@ function handAt(
     return !!run && placedRun(host!.rt, keys, side, run);
   };
   // hướng khuỷu của mốc ra thế giới rig bằng thân ở chính `time`: mốc không có `at` khai hệ thân
-  const Rr = yawFrame(yaw);
+  const Rr = yawFrame(body.yaw, body.lie);
   const elbowAt = (h: HandMark | null | undefined) => {
     const e = markElbow(h);
     return e && elbowRig(Rr, sideSign(side), e);
@@ -4373,8 +4384,8 @@ function withHands(
   poseAt?: (t: number) => object,
   host?: GraspHost,
 ): World {
-  const right = handAt(keys, "right", time, w.yaw, held, castAt, poseAt, host);
-  const left = handAt(keys, "left", time, w.yaw, held, castAt, poseAt, host);
+  const right = handAt(keys, "right", time, w, held, castAt, poseAt, host);
+  const left = handAt(keys, "left", time, w, held, castAt, poseAt, host);
   if (!right && !left) return w;
   return { ...w, hands: { ...(right && { right }), ...(left && { left }) } };
 }
@@ -5737,7 +5748,7 @@ function castMarkAt(rt: SceneRuntime, id: string, mark: BodyMark | undefined, ti
   const w = worldAt(lensOf(rt), m.world, time, pose, height, dims.legHalf, walk).world;
   const B = bones3(height, dims.head);
   const k = 100 * w.s;
-  const bend = (pose.torso ?? 0) * D;
+  const bend = (pose.torso ?? 0) * D - (w.lie ?? 0);
   // hệ thân rig: tiến theo `dirOf(yaw)`, y xuống
   const F = dirOf(w.yaw);
   const along = (up: number, fwd: number): V3 => [

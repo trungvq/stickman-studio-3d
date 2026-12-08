@@ -40,6 +40,8 @@ export interface World {
   floor?: number;
   /** Đang ngồi (hay đang ngồi xuống, đứng dậy) */
   seated?: boolean;
+  /** Nằm: cả người ngả ra sau quanh trục ngang qua hông, radian (`π/2` nằm ngửa); `yaw` là hướng đầu → chân */
+  lie?: number;
   /** Mặt hướng sang trái khung */
   flip: boolean;
   /** Góc giữa hướng mặt và hướng về ống kính, độ 0–180 */
@@ -198,8 +200,14 @@ const chain2 = (root: Pt, a: readonly number[], l1: number, l2: number): Pt[] =>
 function frame3(w: World) {
   const F = dirOf(w.yaw);
   const R: V3 = [-Math.sin(w.yaw), 0, -Math.cos(w.yaw)];
+  const c = Math.cos(w.lie ?? 0);
+  const n = Math.sin(w.lie ?? 0);
+  // nằm: thân ngả ra sau quanh `R`, đỉnh đầu về `−F`, mặt trước lên trời
   const world = ([f, y, r]: V3): V3 =>
-    add3(w.hip, scale3(add3(add3(scale3(F, f), [0, y, 0]), scale3(R, r)), w.s));
+    add3(
+      w.hip,
+      scale3(add3(add3(scale3(F, f * c + y * n), [0, y * c - f * n, 0]), scale3(R, r)), w.s),
+    );
   const screen = project(w.lens, w.hip);
   const k = scaleAt(w.lens, w.hip) * w.s;
   const mx = w.flip ? -1 : 1;
@@ -231,7 +239,10 @@ export const reachToWorld = (w: World, ch: "armRight" | "armLeft", at: V3, heigh
 export function worldToReach(w: World, ch: "armRight" | "armLeft", p: V3, height: number): V3 {
   const { F, R } = frame3(w);
   const d = scale3(sub3(p, w.hip), 1 / (w.s * height));
-  return [dot3(d, F), d[1], dot3(d, R) * reachSide(ch)];
+  const c = Math.cos(w.lie ?? 0);
+  const n = Math.sin(w.lie ?? 0);
+  const a = dot3(d, F);
+  return [a * c - d[1] * n, a * n + d[1] * c, dot3(d, R) * reachSide(ch)];
 }
 
 /**
@@ -288,7 +299,8 @@ function limb3(
 ): Chain3 {
   const toLocal = (p: V3) => (torso ? torso.inTorso(fr.local(p)) : fr.local(p));
   const truth = lifted();
-  const lift = !!P.lift?.[ch];
+  // người nằm: chi chiếu phẳng trên khung không có nghĩa, luôn dựng thật
+  const lift = !!P.lift?.[ch] || !!w.lie;
   const pts2 = lift ? undefined : chain2(root2, P[ch], l1, l2);
   const depth = depthAt(w.lens, truth[0]);
   const base = pts2 ? pts2.map((p) => fr.back(torso ? torso.fromTorso(p) : p, depth)) : truth;
@@ -309,8 +321,8 @@ const spreadOut = (pts: (Pt | V3)[], lat: number, deg: number): V3[] => {
 };
 
 /**
- * Xoắn vai `deg` của một tay (`[vai, khuỷu]` đã dựng bằng `chain2`): cẳng tay quay quanh trục cánh tay trên, dương ra
- * phía `out` (dấu của bên tay ấy) như `act` của three. Trả ba điểm `[tiến, y, ngang tương đối]`
+ * Xoắn vai `deg` của một tay hay xoay đùi của một chân (`[gốc, khớp giữa]` đã dựng bằng `chain2`): đoạn dưới quay quanh
+ * trục đoạn trên, dương là xoay ngoài (`out` dấu của bên chi ấy) như `act` của three. Trả ba điểm `[tiến, y, ngang tương đối]`
  */
 function twisted(pts: Pt[], deg: number, out: number): V3[] {
   const [r, e, w] = pts.map(([x, y]): V3 => [x, y, 0]);
@@ -342,7 +354,12 @@ function legs3(fr: Frame3, w: World, P: Pose, height: number, hipHalf: number): 
       P,
       ch,
       rootAt(fr, w, w.hip, fr.world([0, 0, -side * hipHalf])) ?? [side * mx * hipHalf * cosT, 0],
-      () => spreadOut(chain2([0, 0], P[ch], l1, l2), -side * hipHalf, P[ch][2] ?? 0).map(fr.world),
+      () =>
+        spreadOut(
+          twisted(chain2([0, 0], P[ch], l1, l2), P[ch][3] ?? 0, -side),
+          -side * hipHalf,
+          P[ch][2] ?? 0,
+        ).map(fr.world),
       l1,
       l2,
     );
@@ -521,8 +538,17 @@ export function figure3d(c: CharacterData, P0: Pose, w0: World): Figure3 {
   const hr = box.rx;
   const headBox = (() => {
     const o = headC;
+    // hộp đầu theo hệ thân (ngả theo `lie`), không theo cúi thân
+    const o0 = world([0, 0, 0]);
+    const [dF, dY, dR] = (
+      [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ] as V3[]
+    ).map((v) => sub3(world(v), o0));
     const at = (f: number, y: number, r: number) =>
-      add3(o, scale3(add3(add3(scale3(F, f), [0, y, 0]), scale3(R, r)), w.s));
+      add3(o, add3(add3(scale3(dF, f), scale3(dY, y)), scale3(dR, r)));
     const q = (y: number) =>
       [
         [-hr, -hr],

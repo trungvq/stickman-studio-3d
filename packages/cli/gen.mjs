@@ -117,6 +117,8 @@ import {
   sitAction,
   sitArms,
   sitKeys,
+  crossLegs,
+  CROSS,
   soleDrop,
   solveLeg,
   thighLow,
@@ -1315,6 +1317,7 @@ const LEG_LABEL = {
   square: "chân vuông góc (ống chân đứng)",
   straight: "chân duỗi (cẳng chân đưa ra trước, gót trên sàn)",
   staggered: "chân so le",
+  cross: "vắt chân",
 };
 /** Tên ngắn của kiểu chân trong dòng in */
 const LEG_WORD = { bent: "co", square: "vuông", straight: "duỗi" };
@@ -1392,7 +1395,7 @@ export async function genSit(o) {
   const legs = o.legs ?? "square";
   const back = o.back ?? "upright";
   const hands = o.hands ?? "thighs";
-  const tuck = o.tuck ?? "left";
+  const tuck = o.tuck ?? (legs === "cross" ? "right" : "left");
   const feet = o.feet ?? "free";
   const top = o.top ?? "right";
   const onArmrest = hands === "armrest" || hands === "fold";
@@ -1403,8 +1406,10 @@ export async function genSit(o) {
   if (!HAND_KINDS.includes(hands))
     fail(`--hands nhận ${HAND_KINDS.join(" | ")}, không phải \`${hands}\``);
   if (!["right", "left"].includes(tuck)) fail(`--tuck nhận right | left, không phải \`${tuck}\``);
-  if (o.tuck !== undefined && legs !== "staggered")
-    fail(`--tuck chỉ đi với --legs staggered (chân co là chân nào), không với \`${legs}\``);
+  if (o.tuck !== undefined && legs !== "staggered" && legs !== "cross")
+    fail(
+      `--tuck chỉ đi với --legs staggered (chân co là chân nào) hay cross (chân gác lên), không với \`${legs}\``,
+    );
   if (!FEET_KINDS.includes(feet))
     fail(`--feet nhận ${FEET_KINDS.join(" | ")}, không phải \`${feet}\``);
   if (!TOP_KINDS.includes(top)) fail(`--top nhận ${TOP_KINDS.join(" | ")}, không phải \`${top}\``);
@@ -1574,7 +1579,14 @@ export async function genSit(o) {
       const mid = (support.bar[0] + support.bar[1]) / 2;
       return mid >= ankle + sh.heel[0] - sh.r && mid <= ankle + Math.min(sh.toe[0], 2 * ra);
     });
-  const styleOf = (side) => (legs === "staggered" ? (side === tuck ? "bent" : "straight") : legs);
+  const styleOf = (side) =>
+    legs === "staggered"
+      ? side === tuck
+        ? "bent"
+        : "straight"
+      : legs === "cross"
+        ? "square"
+        : legs;
   /** Bên phải người (`+1`) hay trái của chân, tay `right` / `left` */
   const rightOf = (side) => (side === "right" ? 1 : -1);
   const lh = rig.limbHalf(c).leg;
@@ -1693,6 +1705,42 @@ export async function genSit(o) {
         ? `${LEG_LABEL.staggered}: ${bad.map((side, i) => `chân ${sideName(side)} — ${errs[i].why}`).join("; ")}`
         : errs[0].why;
     fail(`${why}. Gợi ý: ${errs[0].fix}. Không ghi file.`);
+  }
+  // bắt chéo: chân `tuck` gác lên đùi chân kia (chân dưới đã giải vuông góc)
+  if (legs === "cross") {
+    const under = tuck === "right" ? "left" : "right";
+    const [k0, k1, k2] = rig.CLAD_TAPER.leg.map((k) => k * lh * s);
+    const rad = (part, u) => (part === "thigh" ? k0 + (k1 - k0) * u : k1 + (k2 - k1) * u);
+    const X = crossLegs({
+      c,
+      s,
+      over: tuck,
+      lower: leg[under],
+      hh: hipHalf,
+      T,
+      S,
+      rad,
+      floor: drop,
+      edge: seat && edgeOf(seat.role, tuck),
+    });
+    if (!X.ok)
+      fail(`${LEG_LABEL.cross}: ${X.why}. Gợi ý: --legs square hay staggered. Không ghi file.`);
+    const { over } = X;
+    const horiz = Math.hypot(over.d[0], over.d[2]);
+    leg[under] = { ...leg[under], leg: X.under.leg, yaw: CROSS.yaw };
+    leg[tuck] = {
+      ok: true,
+      dangle: true,
+      style: "cross",
+      leg: over.leg,
+      // góc đùi trong mặt phẳng đứng chứa đùi (độ từ phương đứng), lệch vào trong
+      thigh: Math.atan2(horiz, -over.d[1]) / D,
+      yaw: Math.atan2(Math.abs(over.d[2]), over.d[0]) / D,
+      shin: over.phi,
+      ankle: over.ankle[0],
+      gap: over.gap,
+      note: `chân ${sideName(tuck)} gác lên đùi ${sideName(under)}: gối cao hơn hông ${r1(over.knee[1])}, mặt dưới đùi trên tì đùi dưới (khe nửa đùi tới gối ≤ ${comma(X.rest)}, lún sâu nhất ${comma(Math.max(0, -X.press))}), đế giày hở ${comma(over.gap)} trên ${support.label}`,
+    };
   }
   const feetNote = ["right", "left"].map((side) => leg[side].note).filter(Boolean);
 
@@ -2444,24 +2492,126 @@ export async function genSit(o) {
     // lòng tay về phía gối nhất mà hai tay còn với tới (tựa sau thì vai lùi xa đùi), rồi ra ngoài, về phía gối tới khi cẳng
     // tay không lấn bụng mà vẫn với tới; lòng tay theo mặt trên đùi từng bên
     const thighs = { right: leg.right.thigh, left: leg.left.thigh };
+    const yaws = { right: leg.right.yaw ?? 0, left: leg.left.yaw ?? 0 };
+    const over = legs === "cross" ? tuck : undefined;
     const r = ((rig.CLAD_TAPER.leg[0] + rig.CLAD_TAPER.leg[1]) / 2) * lh;
     let f = THIGH_REACH[back];
     while (
       f > THIGH_REACH_MIN &&
-      reachGap(breath(sitArms("thighs", { back, reach: f, thighs, r }))) > 1
+      reachGap(breath(sitArms("thighs", { back, reach: f, thighs, yaws, r, over }))) > 1
     )
       f -= 4;
     let best;
     search: for (let ahead = 0; ahead <= THIGH_AHEAD_MORE; ahead += 6)
       for (let out = THIGH_OUT[back]; out <= THIGH_OUT[back] + THIGH_OUT_MORE; out += 4) {
         const side = out > THIGH_OUT[back] ? THIGH_SIDE.side : THIGH_SIDE.top;
-        const cand = sitArms("thighs", { back, reach: f + ahead, out, thighs, r, side });
+        const cand = sitArms("thighs", {
+          back,
+          reach: f + ahead,
+          out,
+          thighs,
+          yaws,
+          r,
+          side,
+          over,
+        });
         const sps = breath(cand);
         const k = { arms: cand, depth: pierce(sps), held: reachGap(sps) <= 1 };
         if (!best || (k.held === best.held ? k.depth < best.depth : k.held)) best = k;
         if (k.held && k.depth <= rig.PIERCE_TOL / 2) break search;
       }
     arms = best.arms;
+    // vắt chân: đùi trên dốc lên và lệch vào trong nên mốc `thigh` / `knee` (pháp tuyến lên-trước) rơi ra cạnh ngoài đùi —
+    // đo đùi trên rồi dời lòng tay lên mặt trên của nó (pháp tuyến hướng lên, vuông góc trục đùi), lòng tay úp theo pháp
+    // tuyến ấy: tay bên chân trên ở `CROSS.mid` quãng đùi (cẳng tay lấn bụng thì dời về phía gối), tay kia ở `CROSS.near`
+    // gần gối (không với tới, hay tay duỗi gần hết tầm, thì hai tay lùi dần về phía hông; vẫn không được — tựa sau xa — thì
+    // tay ấy úp trên đùi chân dưới của mình như ngồi thường, `near` `null`)
+    if (over) {
+      const lt = over === "right" ? "R" : "L";
+      const under = over === "right" ? "left" : "right";
+      const rad = (u) => thighR.r0 + (thighR.rk - thighR.r0) * u;
+      const start = arms;
+      const own = sitArms("thighs", { back, reach: f, thighs, yaws, r });
+      let pick;
+      search: for (const near of [...CROSS.near, null])
+        for (const mid of CROSS.mid) {
+          arms =
+            near === null
+              ? {
+                  arms: { ...start.arms, [under]: own.arms[under] },
+                  hand: { ...start.hand, [under]: own.hand[under] },
+                }
+              : start;
+          for (let i = 0; i < 5; i++) {
+            const sp = breath(arms)[0];
+            const J = rig.actJoints(c, sp);
+            const P = rig.actPalms(c, sp);
+            if (!J || !P) break;
+            const a = fr.local(J.hip);
+            a[2] = (lt === "R" ? 1 : -1) * hipHalf;
+            const kn = fr.local(J[`knee${lt}`]);
+            const d = sub(kn, a);
+            const L = len(d);
+            const e = mul(d, 1 / L);
+            /** Phần vuông góc trục đùi của `v`, đơn vị */
+            const perp = (v) => {
+              const w = sub(v, mul(e, dot(v, e)));
+              return mul(w, 1 / len(w));
+            };
+            const n = perp([0, 1, 0]);
+            let moved = 0;
+            const next = { arms: { ...arms.arms }, hand: { ...arms.hand } };
+            for (const [side, tag] of [
+              ["right", "R"],
+              ["left", "L"],
+            ]) {
+              if (near === null && side === under) continue;
+              // chỗ chạm quanh trục đùi: theo hướng lòng tay cổ tay vừa với tới (lượt đầu là đỉnh đùi), lệch khỏi đỉnh tới
+              // `CROSS.around` độ — vai cao, ở trước (lưng thẳng, cúi tới) thì lòng tay không úp nổi theo đỉnh đùi dốc
+              const pal = sub(fr.local(add(J.hip, P[tag].palm)), fr.local(J.hip));
+              let m = i ? perp(mul(pal, -1)) : n;
+              const cosM = dot(m, n);
+              if (cosM < Math.cos(CROSS.around * D)) {
+                const w = perp(sub(m, mul(n, cosM)));
+                m = add(mul(n, Math.cos(CROSS.around * D)), mul(w, Math.sin(CROSS.around * D)));
+              }
+              const u = side === over ? mid : near;
+              const want = add(add(a, mul(e, u * L)), mul(m, rad(u)));
+              // tay không với tới thì lòng tay dừng trên đường vai → đích, còn cách đích `gap`: đo lệch từ đích ước
+              // lượng ấy, không từ lòng tay (cộng lệch từ lòng tay là đẩy đích xa thêm mỗi lượt)
+              const palm = fr.local(P[tag].skin[0]);
+              const gap = rig.actArm(c, sp, tag === "R" ? -1 : 1)?.report.reach?.gap ?? 0;
+              const toward = sub(palm, fr.local(J[`shoulder${tag}`]));
+              const dl = sub(want, gap > 0.5 ? add(palm, mul(toward, gap / len(toward))) : palm);
+              const g = side === "right" ? 1 : -1;
+              const r = next.arms[side];
+              const off = r.offset ?? [0, 0, 0];
+              next.arms[side] = {
+                ...r,
+                offset: [
+                  r1(off[0] + dl[0] / s),
+                  r1(off[1] - dl[1] / s),
+                  r1(off[2] + (g * dl[2]) / s),
+                ],
+              };
+              next.hand[side] = { ...next.hand[side], palm: [-m[0], m[1], -g * m[2]].map(r3) };
+              moved = Math.max(moved, len(dl));
+            }
+            arms = next;
+            if (moved < 0.5 * s) break;
+          }
+          const sps = breath(arms);
+          // tay duỗi gần hết tầm (khuỷu gập dưới `CROSS.elbow`) thì khuỷu dễ lật: lùi tiếp
+          const k = {
+            arms,
+            depth: pierce(sps),
+            held: reachGap(sps) <= 1 && bend(sps) >= CROSS.elbow,
+          };
+          if (!pick || (k.held === pick.held ? k.depth < pick.depth : k.held)) pick = k;
+          if (k.held && k.depth <= rig.PIERCE_TOL / 2) break search;
+        }
+      arms = pick.arms;
+    }
   }
   /** Mặt bàn (y thế giới) ở giây `t` */
   const surfaceY = (side, p, t = at) => table.at(t)?.y;
@@ -2573,17 +2723,20 @@ export async function genSit(o) {
     for (const [tag, label] of [
       ["R", "lòng tay phải"],
       ["L", "lòng tay trái"],
-    ])
+    ]) {
+      // vắt chân: tay bên chân dưới úp lên đùi chân trên (mốc bên kia), trừ khi lùi về đùi của mình
+      const other = arms.arms?.[tag === "R" ? "right" : "left"]?.side === "other";
+      const lt = legs === "cross" && other ? (tuck === "right" ? "R" : "L") : tag;
       rests.push({
-        // giữa lòng tay tới mặt đùi cùng bên (ống đùi thon `CLAD_TAPER.leg`), lệch hướng lòng tay khỏi pháp tuyến mặt đùi
-        label: `${label} trên đùi`,
+        // giữa lòng tay tới mặt đùi (ống đùi thon `CLAD_TAPER.leg`), lệch hướng lòng tay khỏi pháp tuyến mặt đùi
+        label: `${label} trên đùi${lt === tag ? "" : ` ${lt === "R" ? "phải" : "trái"}`}`,
         gap: (t) => {
           const sp = spAt(t);
           const P = rig.actPalms(c, sp)?.[tag];
           const J = rig.actJoints(c, sp);
           if (!P || !J) return undefined;
-          const a = hipJoint(J, tag);
-          const q = toSegment(P.skin[0], a, J[`knee${tag}`]);
+          const a = hipJoint(J, lt);
+          const q = toSegment(P.skin[0], a, J[`knee${lt}`]);
           return q.dist - (thighR.r0 + (thighR.rk - thighR.r0) * q.u);
         },
         inside: (t) => {
@@ -2592,14 +2745,15 @@ export async function genSit(o) {
           const J = rig.actJoints(c, sp);
           if (!P || !J) return false;
           // pháp tuyến mặt đùi ở chỗ lòng tay: từ trục đùi ra giữa lòng tay
-          const a = hipJoint(J, tag);
-          const d = sub(J[`knee${tag}`], a);
-          const q = toSegment(P.skin[0], a, J[`knee${tag}`]);
+          const a = hipJoint(J, lt);
+          const d = sub(J[`knee${lt}`], a);
+          const q = toSegment(P.skin[0], a, J[`knee${lt}`]);
           const n = sub(P.skin[0], add(a, mul(d, q.u)));
           return dot(P.palm, mul(n, -1 / len(n))) >= Math.cos(PALM_THIGH.angle * D);
         },
         range: PALM_THIGH.range,
       });
+    }
   if (hands === "table")
     for (const [tag, label] of [
       ["R", "bàn tay phải"],
@@ -2909,7 +3063,9 @@ export async function genSit(o) {
   const legNote =
     (legs === "staggered"
       ? `${LEG_LABEL.staggered}: ${[tuck, tuck === "right" ? "left" : "right"].map((k) => `chân ${sideName(k)} ${LEG_WORD[leg[k].style]} ${legText(k)}`).join(", ")}`
-      : `${LEG_LABEL[legs]} ${legText("right")}`) +
+      : legs === "cross"
+        ? `${LEG_LABEL.cross}: chân ${sideName(tuck)} gác ${legText(tuck)}, chân ${sideName(tuck === "right" ? "left" : "right")} dưới ${legText(tuck === "right" ? "left" : "right")}`
+        : `${LEG_LABEL[legs]} ${legText("right")}`) +
     (feetNote.length ? ` (${feetNote.join("; ")})` : "");
   const seatNote = `mặt ngồi y ${r1(seatY)}, hông cao ${r1(drop)} trên ${support.label}`;
   const handNote =

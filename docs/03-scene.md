@@ -501,6 +501,24 @@ dựng cùng một cảnh three ([Cảnh 3D](#cảnh-3d)). Ở Remotion, lớp v
 khung ấy, bám người qua `anchorAt` ([Hỏi mốc trên người](#hỏi-mốc-trên-người)); khung three của
 `stickman-render` / `render_scene` không có lớp SVG.
 
+### Nằm
+
+`world.lie` (độ, `0 < lie ≤ 90`) ngả cả người ra sau quanh trục ngang qua hông; `90` là nằm ngửa. Chỉ đi với `at` (không
+`path`, không `sit`):
+
+```jsonc
+"tracks": [{ "name": "than", "clips": [{ "action": "nam-ngua-n32-g30-3d", "start": 0 }] }],   // chân duỗi, thân 32°, đầu gật 30°
+"world": { "at": [-382.5, -125, 165], "yaw": 0, "lie": 90,   // at: điểm trên mặt nằm dưới khớp hông; yaw: đầu → chân
+           "hands": [{ "t": 0, "right": { "at": [-380.7, -172.3, 132.5], "point": "palm", "palm": "down", "elbow": [0, -0.35, -1] } }] }
+```
+
+- Hông cao hơn `at` nửa bề dày đùi như người ngồi; chân theo kênh như người đứng (`0` là duỗi thẳng), nên nằm thẳng chân
+  không cần soạn gì riêng. Áo, quần dựng dáng đứng. Chi luôn dựng thật trong 3D (không chiếu phẳng như kênh chưa nâng).
+- Hệ thân ngả theo: đích tay `reach`, `elbow` hệ thân, mốc thân (`anchorAt`), khối cho `check` đều quay cùng người. Nâng lưng
+  (giường điều chỉnh) là kênh `torso` cúi tới, gáy tựa gối là `head` gật tới: ghi trong hành động soạn ở `side` của track thân
+  (track ấy đè `base`).
+- Người nằm không có sàn (`World.floor` trống): không bóng chân, luật bàn chân trên sàn bỏ qua.
+
 ### Đích bàn tay thế giới
 
 `world.hands` đặt cổ tay vào một điểm thế giới theo thời gian — tay trên mặt bàn, trên tay vịn —
